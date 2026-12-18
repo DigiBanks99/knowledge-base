@@ -68,6 +68,37 @@ public sealed class ListFindingsQueryHandlerTests : IAsyncDisposable
     }
 
     [Test]
+    public async Task AResolvedFindingIsStillInTheOpenFolder()
+    {
+        await _wiki.InitialiseAsync();
+        ReviewTools tools = _wiki.Get<ReviewTools>();
+        ReviewWikiResult review = await tools.WriteFindings("Mostly tidy.", Findings, CancellationToken.None);
+        string resolvedId = review.FindingIds.First();
+        string openId = review.FindingIds.Last();
+        string openCopy = await File.ReadAllTextAsync(Path.Combine(_wiki.Settings.ReviewOpenFindingsDirectory, $"{resolvedId}.json"));
+        await tools.ResolveFindings([new FindingResolution(resolvedId, "Added the link.")], CancellationToken.None);
+        // As a resolve leaves it while it is moving the finding, or when the open copy could not be deleted.
+        _wiki.Write(_wiki.Settings.ReviewOpenFindingsDirectory, $"{resolvedId}.json", openCopy);
+
+        Result<IReadOnlyCollection<ReviewFinding>, Error> all = await List(state: null);
+        Result<IReadOnlyCollection<ReviewFinding>, Error> open = await List(FindingState.Open);
+        Result<IReadOnlyCollection<ReviewFinding>, Error> closed = await List(FindingState.Closed);
+
+        ItShouldListItOnce();
+        ItShouldListItAsClosed();
+
+        void ItShouldListItOnce() =>
+            all.Value.Select(finding => finding.Id).ShouldBe([resolvedId, openId], ignoreOrder: true);
+
+        void ItShouldListItAsClosed()
+        {
+            all.Value.Single(finding => finding.Id == resolvedId).Resolution.ShouldBe("Added the link.");
+            open.Value.Select(finding => finding.Id).ShouldBe([openId]);
+            closed.Value.Select(finding => finding.Id).ShouldBe([resolvedId]);
+        }
+    }
+
+    [Test]
     public async Task AnUnknownStateIsRequested()
     {
         await _wiki.InitialiseAsync();
