@@ -49,6 +49,11 @@ jobs:
       - name: Build
         run: dotnet build KnowledgeBase.slnx --no-restore --configuration Release
 
+      # The build rewrites the API's OpenAPI document, which the UI's types are generated from. A difference means a
+      # response or event changed without the document (and so the UI) following; see AGENTS.md to regenerate.
+      - name: Check the OpenAPI document is current
+        run: git diff --exit-code -- src/KnowledgeBase.Agent/openapi.json
+
       # global.json selects Microsoft.Testing.Platform, which TUnit runs on.
       - name: Test
         run: dotnet test --solution KnowledgeBase.slnx --no-build --configuration Release
@@ -125,6 +130,13 @@ jobs:
 
       - name: Audit dependencies
         run: pnpm audit --audit-level high
+
+      # The committed types must be what the committed OpenAPI document generates; the API job checks the document
+      # against the C# side.
+      - name: Check the generated API types are current
+        run: |
+          pnpm run generate:api
+          git diff --exit-code -- src/api.generated.ts
 
       - name: Lint
         run: pnpm run lint

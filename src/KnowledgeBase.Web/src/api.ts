@@ -1,264 +1,80 @@
-// Types and calls for the knowledge base API. All calls are same-origin; the sign-in cookie travels with them.
+// Calls to the knowledge base API. All calls are same-origin; the sign-in cookie travels with them.
+//
+// The types come from api.generated.ts, which `pnpm run generate:api` generates from the API's OpenAPI document
+// (src/KnowledgeBase.Agent/openapi.json, written by the API's build). Never write an API type by hand here: a
+// response or event the API changes should fail the type check, not the page at runtime.
 
-export type NoteState = 'New' | 'Processing' | 'Processed' | 'Failed'
-export interface NoteSummary {
-  name: string
-  state: NoteState
-  capturedAt: string
-  updatedAt: string
-  preview: string
-}
-export interface NoteDetail {
-  summary: NoteSummary
-  content: string
-}
+import type {
+  AgentRunTriggerKind,
+  AskQuestionEventType,
+  AskQuestionRequest,
+  ConversationMessage,
+  ConversationStreamEvent,
+  DenyListState,
+  FindingState,
+  LogLevel,
+  ModelProvider,
+  ResultMark,
+  SubjectKind,
+  paths,
+} from './api.generated'
 
-/** How serious a log message is, from least to most. */
-export type LogLevel = 'Trace' | 'Debug' | 'Information' | 'Warning' | 'Error' | 'Critical'
-/** One log message the API kept; the latest are held in memory and the last five days are on disk. */
-export interface LogEntry {
-  sequence: number
-  at: string
-  level: LogLevel
-  /** The part of the app that logged it, such as Research or Review; Framework for libraries. */
-  area: string
-  category: string
-  message: string
-  /** The values the message was written with, such as Topic or RunId, for finding related entries. */
-  properties: Record<string, string>
-  exception: string | null
-}
+export type {
+  AgentProviderSetting,
+  AgentRun,
+  AuthorGuidance,
+  ChangeEvent,
+  Conversation,
+  ConversationMessage,
+  DenyListEntry,
+  DenyListState,
+  FetchedPage,
+  JudgedResult,
+  LogEntry,
+  LogLevel,
+  ModelProvider,
+  NoteState,
+  ResultMark,
+  ReviewFinding,
+  StatusSignalState,
+  StreamChangesEventType,
+  SubjectKind,
+  TopicState,
+  TopicSummary,
+  WikiNode,
+} from './api.generated'
 
-export type AgentName = 'FactFinder' |'ThreadWeaver' | 'Reviewer' | 'Editor' | 'Librarian' | 'Pleb' | 'Clerk'
-export type AgentRunStatus = 'Running' | 'Succeeded' | 'Failed'
-export type AgentRunTriggerKind = 'Note' | 'Facts' | 'Curation' | 'Triage' | 'ReviewRequest' | 'Findings' | 'Search'
-export interface AgentToolCall {
-  tool: string
-  target: string | null
-  at: string
-  succeeded: boolean
-  error: string | null
-  /** What the step found, such as a search's result count. */
-  detail?: string | null
-}
-export interface AgentRun {
-  id: string
-  /**
-   * The agent that ran, or `Search` for a research topic's search and `Keeper` for a call to the research Keeper's
-   * decision model, which are recorded as runs without being agents. `Scout` runs are history: the Scout triaged
-   * results before the Keeper and the Clerk replaced it.
-   */
-  agent: AgentName | 'Search' | 'Keeper' | 'Scout'
-  trigger: { kind: AgentRunTriggerKind; reference: string }
-  status: AgentRunStatus
-  startedAt: string
-  completedAt: string | null
-  summary: string | null
-  error: string | null
-  toolCalls: AgentToolCall[]
-  topic: string | null
-}
-/** One page of a topic's runs, newest first; `page` counts from 1. */
-export interface TopicRunsPage {
-  runs: AgentRun[]
-  page: number
-  hasOlder: boolean
-}
+type Method = 'get' | 'post' | 'put' | 'delete'
 
-export type PriorityLevel = 'Low' | 'Medium' | 'High'
-export type FindingState = 'Open' | 'Closed'
-export interface ReviewFinding {
-  id: string
-  reviewDate: string
-  pagePath: string
-  finding: string
-  recommendation: string
-  priority: PriorityLevel
-  resolution: string | null
-  resolvedAt: string | null
-}
-export interface ReviewReport {
-  id: string
-  reviewDate: string
-  summary: string
-  findingIds: string[]
-}
+/** The paths that answer to `M`. */
+type PathOf<M extends Method> = { [P in keyof paths]: paths[P][M] extends undefined ? never : P }[keyof paths]
 
-export interface WikiNode {
-  name: string
-  path: string
-  type: 'Directory' | 'Page'
-  updatedAt: string
-  children: WikiNode[]
-}
-export interface WikiPage {
-  path: string
-  content: string
-  updatedAt: string
-}
+type Operation<P extends keyof paths, M extends Method> = NonNullable<paths[P][M]>
 
-export interface ConversationMessage {
-  role: 'User' | 'Assistant'
-  text: string
-  at: string
-}
-export interface ConversationSummary {
-  id: string
-  title: string
-  createdAt: string
-  updatedAt: string
-}
-export interface Conversation extends ConversationSummary {
-  messages: ConversationMessage[]
-}
+/** What a successful call answers with: the JSON of its 200 or 201 response, or nothing (202, 204). */
+type Answer<O> = O extends { responses: { 200: { content: { 'application/json': infer T } } } }
+  ? T
+  : O extends { responses: { 201: { content: { 'application/json': infer T } } } }
+    ? T
+    : void
 
-export type StatusSignalState = 'Healthy' | 'Degraded' | 'Unhealthy'
-export interface StatusSignal {
-  name: string
-  state: StatusSignalState
-  detail: string | null
-}
-export interface StatusReport {
-  signals: StatusSignal[]
-  isDegraded: boolean
-  checkedAt: string
-}
+/** The path parameters, query and body an operation takes, each required only when the operation requires it. */
+type Options<O> = (O extends { parameters: { path: infer Path } } ? { path: Path } : unknown) &
+  (O extends { parameters: { query: infer Query } }
+    ? { query: Query }
+    : O extends { parameters: { query?: infer Query } }
+      ? [NonNullable<Query>] extends [never]
+        ? unknown
+        : { query?: Query }
+      : unknown) &
+  (O extends { requestBody: { content: { 'application/json': infer Body } } } ? { body: Body } : unknown)
 
-export type SubjectKind = 'Person' | 'PublicFigure' | 'Organisation' | 'Other'
-export type DenyListSource = 'Auto' | 'Manual'
-export type DenyListState = 'Denied' | 'Allowed' | 'Pending'
-export interface DenyListEntry {
-  name: string
-  kind: SubjectKind
-  source: DenyListSource
-  state: DenyListState
-}
+type Arguments<O> = object extends Options<O> ? [options?: Options<O>] : [options: Options<O>]
 
-export type TopicState =
-  | 'Idle'
-  | 'AwaitingCuration'
-  | 'CurationFailed'
-  | 'Muted'
-  | 'NeedsReview'
-  | 'Triaging'
-  | 'Failing'
-export type GuidanceKind = 'Clarification' | 'Rejection'
-/** Something the author told the Pleb about a topic, given to every later curation of it. */
-export interface AuthorGuidance {
-  kind: GuidanceKind
-  text: string | null
-  at: string
-  question: string | null
-  rejectedBrief: string | null
-  rejectedQueries: string[] | null
-}
-export interface TopicSummary {
-  path: string
-  slug: string
-  state: TopicState
-  brief: string | null
-  queries: string[]
-  muted: boolean
-  lastCuratedAt: string | null
-  lastSearchedAt: string | null
-  nextSearchAt: string | null
-  pendingResults: number
-  /** How long after a search the topic is due again, as a .NET TimeSpan (`d.hh:mm:ss`). */
-  interval: string | null
-  lastPositiveAt: string | null
-  /** The Pleb's question waiting for the author's answer. */
-  reviewQuestion: string | null
-  guidance: AuthorGuidance[]
-  /** Whether the author set the brief and queries by hand, so page changes leave them alone. */
-  pinned: boolean
-  approvedAt: string | null
-}
-export interface SearchResult {
-  url: string
-  title: string
-  snippet: string | null
-  source: string
-  publishedAt: string | null
-}
-/** A result's fetched page: its main content as markdown, or why it could not be fetched. */
-export interface FetchedPage {
-  fetchedAt: string
-  markdown: string | null
-  truncated: boolean
-  error: string | null
-}
-export interface BatchResult {
-  query: string
-  url: string
-  result: SearchResult
-  /** Null until the page has been fetched. */
-  page: FetchedPage | null
-}
-export interface ResearchBatch {
-  topic: string
-  searchedAt: string
-  results: BatchResult[]
-}
-/** The author's own judgement of a result the Keeper judged; it only feeds the Keeper's agreement figures. */
-export type ResultMark = 'Useful' | 'Noise'
-export interface JudgedResult {
-  /** When the search that found it ran; names its batch when marking it. */
-  searchedAt: string
-  query: string
-  url: string
-  title: string
-  source: string
-  kept: boolean
-  reason: string | null
-  /** Why there is no real verdict. */
-  failure: string | null
-  useful: number | null
-  injection: number | null
-  kind: string | null
-  judgedAt: string
-  mark: ResultMark | null
-  /** Whether the Keeper itself gave the verdict, which only then can be agreed with. */
-  markable: boolean
-}
-export interface JudgedResults {
-  results: JudgedResult[]
-  keepThreshold: number
-  injectionThreshold: number
-  /** How long a batch is kept once its outcome is known. */
-  retentionDays: number
-  /** How recently a result must have been judged for its mark to count on the Status page. */
-  agreementWindowDays: number
-}
-/** How the research loop did over the recent window, labelled with the Keeper's configured model. */
-export interface ResearchQuality {
-  keeperModel: string
-  windowDays: number
-  marked: number
-  agreed: number
-  noiseKept: number
-  usefulDiscarded: number
-  notesFiled: number
-  notesEmpty: number
-  notesFailed: number
-}
-export interface TopicSearchOutcome {
-  topic: string
-  found: number
-  kept: number
-}
-
-export type ModelProvider = 'Anthropic' | 'OpenAICompatible'
-export interface ProviderChoice {
-  provider: ModelProvider
-  model: string
-  /** Why the agent cannot run on this provider, or null when it can. */
-  unavailable: string | null
-}
-export interface AgentProviderSetting {
-  agent: AgentName
-  provider: ModelProvider
-  defaultProvider: ModelProvider
-  choices: ProviderChoice[]
+interface RequestOptions {
+  path?: Record<string, string>
+  query?: Record<string, string | number | boolean | null | undefined>
+  body?: unknown
 }
 
 export class ApiError extends Error {
@@ -276,14 +92,30 @@ export function signIn(): void {
   window.location.assign(`/auth/login?returnUrl=${returnUrl}`)
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
-    ...init,
+/** Fills a path's `{parameters}` and appends the query parameters that have a value. */
+function url(template: string, { path, query }: RequestOptions): string {
+  const filled = template.replace(/\{(\w+)\}/g, (_, name: string) => encodeURIComponent(path?.[name] ?? ''))
+  const search = new URLSearchParams()
+  for (const [name, value] of Object.entries(query ?? {})) {
+    if (value !== undefined && value !== null && value !== '') search.set(name, String(value))
+  }
+  const queryString = search.toString()
+  return queryString ? `${filled}?${queryString}` : filled
+}
+
+async function request<M extends Method, P extends PathOf<M>>(
+  method: M,
+  path: P,
+  ...[options]: Arguments<Operation<P, M>>
+): Promise<Answer<Operation<P, M>>> {
+  const { body } = (options ?? {}) as RequestOptions
+  const response = await fetch(url(path, (options ?? {}) as RequestOptions), {
+    method: method.toUpperCase(),
+    body: body === undefined ? undefined : JSON.stringify(body),
     headers: {
       // Marks the request as coming from this app; the API rejects state-changing requests without it (CSRF).
       'X-Requested-With': 'knowledgebase',
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
     },
   })
 
@@ -304,86 +136,76 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
 
   return response.status === 204 || response.status === 202
-    ? (undefined as T)
-    : ((await response.json()) as T)
+    ? (undefined as Answer<Operation<P, M>>)
+    : ((await response.json()) as Answer<Operation<P, M>>)
 }
 
-const post = <T>(path: string, body?: unknown) =>
-  request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) })
-const put = <T>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body: JSON.stringify(body) })
+const get = <P extends PathOf<'get'>>(path: P, ...options: Arguments<Operation<P, 'get'>>) =>
+  request('get', path, ...options)
+const post = <P extends PathOf<'post'>>(path: P, ...options: Arguments<Operation<P, 'post'>>) =>
+  request('post', path, ...options)
+const put = <P extends PathOf<'put'>>(path: P, ...options: Arguments<Operation<P, 'put'>>) =>
+  request('put', path, ...options)
+const del = <P extends PathOf<'delete'>>(path: P, ...options: Arguments<Operation<P, 'delete'>>) =>
+  request('delete', path, ...options)
 
 export const api = {
-  me: () => request<{ name: string }>('/api/me'),
+  me: () => get('/api/me'),
 
-  notes: () => request<NoteSummary[]>('/api/notes'),
-  note: (name: string) => request<NoteDetail>(`/api/notes/${encodeURIComponent(name)}`),
-  captureNote: (content: string) => post<{ name: string }>('/api/notes', { content }),
-  retryNote: (name: string) => post<void>(`/api/notes/${encodeURIComponent(name)}/retry`),
+  notes: () => get('/api/notes'),
+  note: (name: string) => get('/api/notes/{name}', { path: { name } }),
+  captureNote: (content: string) => post('/api/notes', { body: { content } }),
+  retryNote: (name: string) => post('/api/notes/{name}/retry', { path: { name } }),
 
-  runs: (filter: { agent?: AgentName; trigger?: string; topic?: string; limit?: number } = {}) => {
-    const query = new URLSearchParams()
-    if (filter.agent) query.set('agent', filter.agent)
-    if (filter.trigger) query.set('trigger', filter.trigger)
-    if (filter.topic) query.set('topic', filter.topic)
-    if (filter.limit) query.set('limit', String(filter.limit))
-    return request<AgentRun[]>(`/api/runs?${query}`)
-  },
+  runs: (
+    filter: { agent?: string; triggerKind?: AgentRunTriggerKind; trigger?: string; topic?: string; limit?: number } = {},
+  ) => get('/api/runs', { query: filter }),
 
-  findings: (state: FindingState) => request<ReviewFinding[]>(`/api/review?state=${state}`),
-  reports: () => request<ReviewReport[]>('/api/review/reports'),
-  requestReview: () => post<{ filePath: string }>('/api/review', { reviewDate: new Date().toISOString() }),
+  findings: (state: FindingState) => get('/api/review', { query: { state } }),
+  reports: () => get('/api/review/reports'),
+  requestReview: () => post('/api/review', { body: { reviewDate: new Date().toISOString() } }),
 
-  wikiTree: () => request<WikiNode>('/api/wiki/tree'),
-  wikiPage: (path: string) => request<WikiPage>(`/api/wiki/page?path=${encodeURIComponent(path)}`),
+  wikiTree: () => get('/api/wiki/tree'),
+  wikiPage: (path: string) => get('/api/wiki/page', { query: { path } }),
 
-  status: () => request<StatusReport>('/api/status'),
+  status: () => get('/api/status'),
 
-  logs: (filter: { level?: LogLevel; area?: string; search?: string; limit?: number } = {}) => {
-    const query = new URLSearchParams()
-    if (filter.level) query.set('level', filter.level)
-    if (filter.area) query.set('area', filter.area)
-    if (filter.search) query.set('search', filter.search)
-    if (filter.limit) query.set('limit', String(filter.limit))
-    return request<LogEntry[]>(`/api/logs?${query}`)
-  },
+  logs: (filter: { level?: LogLevel; area?: string; search?: string; limit?: number } = {}) =>
+    get('/api/logs', { query: filter }),
 
-  agentProviders: () => request<AgentProviderSetting[]>('/api/agents/providers'),
-  setAgentProvider: (agent: AgentName, provider: ModelProvider) =>
-    put<AgentProviderSetting>('/api/agents/providers', { agent, provider }),
+  agentProviders: () => get('/api/agents/providers'),
+  setAgentProvider: (agent: string, provider: ModelProvider) =>
+    put('/api/agents/providers', { body: { agent, provider } }),
 
-  denyList: () => request<DenyListEntry[]>('/api/research/deny-list'),
+  denyList: () => get('/api/research/deny-list'),
   setDenyListState: (name: string, state: DenyListState) =>
-    put<DenyListEntry>('/api/research/deny-list/state', { name, state }),
+    put('/api/research/deny-list/state', { body: { name, state } }),
   addDenyListEntry: (name: string, kind: SubjectKind, state: DenyListState) =>
-    post<DenyListEntry>('/api/research/deny-list', { name, kind, state }),
-  topics: () => request<TopicSummary[]>('/api/research/topics'),
+    post('/api/research/deny-list', { body: { name, kind, state } }),
+  topics: () => get('/api/research/topics'),
   setTopicMuted: (slug: string, muted: boolean) =>
-    put<unknown>(`/api/research/topics/${encodeURIComponent(slug)}/muted`, { muted }),
-  researchNow: (slug: string) =>
-    post<TopicSearchOutcome>(`/api/research/topics/${encodeURIComponent(slug)}/research`),
+    put('/api/research/topics/{slug}/muted', { path: { slug }, body: { muted } }),
+  researchNow: (slug: string) => post('/api/research/topics/{slug}/research', { path: { slug } }),
   clarifyTopic: (slug: string, answer: string) =>
-    post<unknown>(`/api/research/topics/${encodeURIComponent(slug)}/clarify`, { answer }),
+    post('/api/research/topics/{slug}/clarify', { path: { slug }, body: { answer } }),
   rejectTopic: (slug: string, reason: string | null) =>
-    post<unknown>(`/api/research/topics/${encodeURIComponent(slug)}/reject`, { reason }),
-  approveTopic: (slug: string) => post<unknown>(`/api/research/topics/${encodeURIComponent(slug)}/approve`),
-  recurateTopic: (slug: string) => post<unknown>(`/api/research/topics/${encodeURIComponent(slug)}/recurate`),
+    post('/api/research/topics/{slug}/reject', { path: { slug }, body: { reason } }),
+  approveTopic: (slug: string) => post('/api/research/topics/{slug}/approve', { path: { slug } }),
+  recurateTopic: (slug: string) => post('/api/research/topics/{slug}/recurate', { path: { slug } }),
   editTopicCuration: (slug: string, brief: string, queries: string[]) =>
-    put<unknown>(`/api/research/topics/${encodeURIComponent(slug)}/curation`, { brief, queries }),
-  topicResults: (slug: string) =>
-    request<ResearchBatch>(`/api/research/topics/${encodeURIComponent(slug)}/results`),
-  judgedResults: (slug: string) =>
-    request<JudgedResults>(`/api/research/topics/${encodeURIComponent(slug)}/judged`),
+    put('/api/research/topics/{slug}/curation', { path: { slug }, body: { brief, queries } }),
+  topicResults: (slug: string) => get('/api/research/topics/{slug}/results', { path: { slug } }),
+  judgedResults: (slug: string) => get('/api/research/topics/{slug}/judged', { path: { slug } }),
   markResult: (slug: string, searchedAt: string, url: string, mark: ResultMark | null) =>
-    put<unknown>(`/api/research/topics/${encodeURIComponent(slug)}/results/mark`, { searchedAt, url, mark }),
-  researchQuality: () => request<ResearchQuality>('/api/research/quality'),
+    put('/api/research/topics/{slug}/results/mark', { path: { slug }, body: { searchedAt, url, mark } }),
+  researchQuality: () => get('/api/research/quality'),
   topicRuns: (slug: string, page: number) =>
-    request<TopicRunsPage>(`/api/research/topics/${encodeURIComponent(slug)}/runs?page=${page}`),
+    get('/api/research/topics/{slug}/runs', { path: { slug }, query: { page } }),
 
-  conversations: () => request<ConversationSummary[]>('/api/conversations'),
-  conversation: (id: string) => request<Conversation>(`/api/conversations/${id}`),
-  createConversation: () => post<Conversation>('/api/conversations'),
-  deleteConversation: (id: string) =>
-    request<void>(`/api/conversations/${id}`, { method: 'DELETE' }),
+  conversations: () => get('/api/conversations'),
+  conversation: (id: string) => get('/api/conversations/{id}', { path: { id } }),
+  createConversation: () => post('/api/conversations'),
+  deleteConversation: (id: string) => del('/api/conversations/{id}', { path: { id } }),
 }
 
 export interface AskHandlers {
@@ -397,10 +219,10 @@ export interface AskHandlers {
  * events, which EventSource cannot send, so the stream is read and parsed directly.
  */
 export async function ask(conversationId: string, text: string, handlers: AskHandlers, signal: AbortSignal) {
-  const response = await fetch(`/api/conversations/${conversationId}/messages`, {
+  const response = await fetch(url('/api/conversations/{id}/messages', { path: { id: conversationId } }), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'knowledgebase' },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text } satisfies AskQuestionRequest),
     signal,
   })
 
@@ -417,6 +239,15 @@ export async function ask(conversationId: string, text: string, handlers: AskHan
     }
     handlers.onError(message)
     return
+  }
+
+  // One handler per event the API sends; a new event type fails the type check until it is handled here.
+  const handle: Record<AskQuestionEventType, (payload: ConversationStreamEvent) => void> = {
+    delta: (payload) => handlers.onDelta(payload.text ?? ''),
+    done: (payload) => {
+      if (payload.message) handlers.onDone(payload.message)
+    },
+    error: (payload) => handlers.onError(payload.error ?? 'The Librarian could not answer.'),
   }
 
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader()
@@ -437,12 +268,9 @@ export async function ask(conversationId: string, text: string, handlers: AskHan
         if (line.startsWith('event:')) event = line.slice(6).trim()
         else if (line.startsWith('data:')) data.push(line.slice(5).trimStart())
       }
-      if (data.length === 0) continue
+      if (data.length === 0 || !(event in handle)) continue
 
-      const payload = JSON.parse(data.join('\n'))
-      if (event === 'delta') handlers.onDelta(payload.text)
-      else if (event === 'done') handlers.onDone(payload.message)
-      else if (event === 'error') handlers.onError(payload.error)
+      handle[event as AskQuestionEventType](JSON.parse(data.join('\n')) as ConversationStreamEvent)
     }
   }
 }

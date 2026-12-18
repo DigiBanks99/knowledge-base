@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import type { ChangeEvent, StreamChangesEventType } from './api'
 
 // Which cached queries go stale when an area of the knowledge base changes on disk.
 const queriesByArea: Record<string, string[][]> = {
@@ -32,8 +33,8 @@ export function useLiveUpdates(): boolean {
       setConnected(true)
     }
     events.onerror = () => setConnected(false)
-    events.addEventListener('change', (event) => {
-      const { area } = JSON.parse((event as MessageEvent<string>).data) as { area: string }
+    events.addEventListener('change' satisfies StreamChangesEventType, (event) => {
+      const { area } = JSON.parse((event as MessageEvent<string>).data) as ChangeEvent
       for (const queryKey of queriesByArea[area] ?? []) {
         void queryClient.invalidateQueries({ queryKey })
       }

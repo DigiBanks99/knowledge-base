@@ -13,7 +13,8 @@ prompts and the UI.
 - `src/KnowledgeBase.Agent.Tests`: unit tests for the API, mirroring its feature folders.
 - `src/KnowledgeBase.Agent.IntegrationTests`: the API's services and pipeline against a temporary wiki root, with
   scripted agents.
-- `src/KnowledgeBase.Web`: React 19 + TypeScript + Vite UI. The API client is in `src/api.ts`, pages in `src/pages`.
+- `src/KnowledgeBase.Web`: React 19 + TypeScript + Vite UI. The API client is in `src/api.ts` (types generated into
+  `src/api.generated.ts` from the API's committed `openapi.json`), pages in `src/pages`.
 - `.agents/skills`: Aspire skills for agents. `.mcp.json` registers the Aspire MCP server (`aspire agent mcp`).
 
 ## Commands
@@ -40,6 +41,22 @@ pnpm run build   # tsc -b && vite build
   Those break on quoting and can write a BOM or CRLF line endings that `dotnet format` then rejects.
 - Run the app with `aspire run` (prefer the Aspire skills / MCP tools for starting, stopping and reading logs). It needs
   real secrets and Entra sign-in, so it may not start in an agent environment; say so rather than guessing.
+
+### The OpenAPI document and the UI's API types
+
+The UI's API types are generated, never written by hand. After changing an endpoint, a response or an event payload:
+
+```shell
+dotnet build src/KnowledgeBase.Agent    # rewrites src/KnowledgeBase.Agent/openapi.json
+cd src/KnowledgeBase.Web
+pnpm run generate:api                   # rewrites src/api.generated.ts from it
+```
+
+Commit both files with the change; CI rebuilds them and fails if either differs. Any build of the API writes the
+document (Microsoft.Extensions.ApiDescription.Server starts `Program` with a server that never listens); while it does,
+`OpenApi/OpenApiDocumentGeneration.cs` supplies placeholder settings, leaves out the background jobs and skips preparing
+and watching the wiki, so it needs no secrets, Redis or Entra. Keep anything new that reaches outside at startup behind
+the same check.
 
 ## Dependencies
 
@@ -68,7 +85,9 @@ pnpm run build   # tsc -b && vite build
   `Ensure`, `Tap` and `TapError`. Do not throw for expected failures.
 - Errors derive from `Error` (`src/KnowledgeBase.Agent/Error.cs`), one sealed class per error, in an `Errors` folder
   or next to the handler. Endpoints map error types to status codes with a `switch` and return `Results.Problem`.
-- Minimal API endpoints declare `WithName`, `WithSummary` and `Produces` for OpenAPI. Everything under `/api` requires
+- Minimal API endpoints declare `WithName`, `WithSummary` and `Produces` for OpenAPI; the UI's types are generated
+  from it, so every response the UI reads needs a typed `Produces<T>`. A server-sent event stream declares
+  `ProducesServerSentEvents<TPayload>(eventTypes...)` (`OpenApi/ServerSentEvents.cs`). Everything under `/api` requires
   sign-in and a `X-Requested-With` header on state-changing calls (see `Auth/AuthDependencyInjection.cs`).
 - Logging uses source-generated `[LoggerMessage]` extension methods in a `LoggerMessages.cs` per feature, never
   `logger.LogXxx(...)` with string templates.
@@ -121,7 +140,9 @@ pnpm run build   # tsc -b && vite build
 
 - Data fetching through TanStack Query; live updates come from the `/api/events` server-sent event stream
   (`useLiveUpdates.ts`), which invalidates queries by area.
-- All API calls go through `src/api.ts`, which sends the `X-Requested-With` header the API requires.
+- All API calls go through `src/api.ts`, which sends the `X-Requested-With` header the API requires. Its types come
+  from `src/api.generated.ts` (see "The OpenAPI document and the UI's API types" above): calls name the OpenAPI path
+  (`get('/api/notes/{name}', { path: { name } })`), so the path, parameters, body and response are all checked.
 - Dark only and mobile first. Colours, radii and fonts are tokens at the top of `src/index.css`; base rules are for a
   phone and `min-width: 900px` queries add the sidebar and side-by-side panes. Split pages (`.page.split`) show the
   list or the detail on a phone (`show-detail`), so give a detail a `BackLink`. Icons come from `lucide-react`; build
