@@ -43,7 +43,7 @@ public sealed class PendingResultFetchTests
     {
         _state.PendingBatches[Atlas] = Batch(Found("https://example.com/a"), Found("https://example.com/b"));
 
-        Result<TopicFetchOutcome, Error> outcome = await _fetch.FetchAsync(Atlas, CancellationToken.None);
+        Result<TopicFetchOutcome, ResearchStoreError> outcome = await _fetch.FetchAsync(Atlas, CancellationToken.None);
 
         ItShouldKeepEachPageAndItsTitleWithItsResult();
         ItShouldReportWhatItFetched();
@@ -65,7 +65,7 @@ public sealed class PendingResultFetchTests
         _fetcher.FetchAsync("https://example.com/private", Arg.Any<BlockedDomains>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<PageContent, Error>(refused));
 
-        Result<TopicFetchOutcome, Error> outcome = await _fetch.FetchAsync(Atlas, CancellationToken.None);
+        Result<TopicFetchOutcome, ResearchStoreError> outcome = await _fetch.FetchAsync(Atlas, CancellationToken.None);
 
         ItShouldRecordWhyOnTheResult();
         ItShouldStillFetchTheOthers();
@@ -122,7 +122,7 @@ public sealed class PendingResultFetchTests
         _fetcher.FetchAsync("https://example.com/hostile", Arg.Any<BlockedDomains>(), Arg.Any<CancellationToken>())
             .Returns<Result<PageContent, Error>>(_ => throw new InvalidOperationException("The parser gave up."));
 
-        Result<TopicFetchOutcome, Error> outcome = await _fetch.FetchAsync(Atlas, CancellationToken.None);
+        Result<TopicFetchOutcome, ResearchStoreError> outcome = await _fetch.FetchAsync(Atlas, CancellationToken.None);
 
         ItShouldRecordItAsThatPagesFailure();
         ItShouldStillFetchTheOthers();
@@ -180,7 +180,7 @@ public sealed class PendingResultFetchTests
             return Result.Success<PageContent, Error>(new PageContent("Content", false, null));
         });
 
-        Result<TopicFetchOutcome, Error> outcome = await _fetch.FetchAsync(Atlas, CancellationToken.None);
+        Result<TopicFetchOutcome, ResearchStoreError> outcome = await _fetch.FetchAsync(Atlas, CancellationToken.None);
 
         await ItShouldStopFetching();
         ItShouldWriteNoBatch();

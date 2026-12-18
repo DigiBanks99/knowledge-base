@@ -13,13 +13,16 @@ public record PatchFileRequest(
     [Description("The new content to replace the original content. Whitespace sensitive.")]
     string PatchedContent);
 
+/// <summary>What patching a file can fail with.</summary>
+internal union PatchFileFailure(FileNotFoundError, FilePatchError);
+
 internal sealed class PatchFileHandler()
 {
-    public async Task<Result<string, Error>> Handle(PatchFileRequest request, CancellationToken cancellationToken)
+    public async Task<Result<string, PatchFileFailure>> Handle(PatchFileRequest request, CancellationToken cancellationToken)
     {
         if (!File.Exists(request.FilePath))
         {
-            return new FileNotFoundError(request.FilePath);
+            return (PatchFileFailure)new FileNotFoundError(request.FilePath);
         }
 
         try
@@ -31,7 +34,7 @@ internal sealed class PatchFileHandler()
         }
         catch (Exception ex)
         {
-            return new FilePatchError(request.FilePath, ex.Message);
+            return (PatchFileFailure)new FilePatchError(request.FilePath, ex.Message);
         }
     }
 }

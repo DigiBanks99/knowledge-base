@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 
 namespace KnowledgeBase.Agent.Research.Queries;
@@ -6,7 +7,7 @@ public record struct ListTopicsQuery;
 
 internal sealed class ListTopicsQueryHandler(IResearchStore store)
 {
-    public async Task<Result<IReadOnlyList<TopicSummary>, Error>> Handle(
+    public async Task<Result<IReadOnlyList<TopicSummary>, ResearchStoreError>> Handle(
         ListTopicsQuery _,
         CancellationToken cancellationToken) => await store
         .ListTopicsAsync(cancellationToken)

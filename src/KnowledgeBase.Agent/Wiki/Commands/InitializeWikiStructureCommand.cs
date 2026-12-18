@@ -78,7 +78,7 @@ internal sealed class InitializeWikiStructureCommandHandler(
             CreateDirectoryRequest.Create(settings.SettingsDirectory)
         ];
 
-        return Result.Combine(directories.Select(directoryHandler.Handle));
+        return Result.Combine(directories.Select(directoryHandler.Handle)).AsError();
     }
 
     private async Task<Result<bool, Error>> SeedIndexPages(CancellationToken cancellationToken)
@@ -92,11 +92,11 @@ internal sealed class InitializeWikiStructureCommandHandler(
 
         foreach ((string path, string content) in indexPages.Where(page => !File.Exists(page.Path)))
         {
-            Result<string, Error> result = await createFileHandler
+            Result<string, CreateFileFailure> result = await createFileHandler
                 .Handle(new CreateFileRequest(path, content, MediaTypeNames.Text.Markdown), cancellationToken);
             if (result.IsFailure)
             {
-                return result.Error;
+                return result.Error.Error;
             }
         }
 

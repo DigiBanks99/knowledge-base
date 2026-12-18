@@ -8,6 +8,9 @@ public record CreateFileRequest(
     string Content,
     string MimeType);
 
+/// <summary>What creating a file can fail with.</summary>
+internal union CreateFileFailure(ValidationError, FileConflictError, DirectoryCreateError, FileWriteError);
+
 internal sealed class CreateFileHandler(
     ILogger<CreateFileHandler> logger,
     CreateDirectoryHandler directoryHandler)
@@ -20,28 +23,28 @@ internal sealed class CreateFileHandler(
         ["application/json"] = ".json"
     };
 
-    public async Task<Result<string, Error>> Handle(
+    public async Task<Result<string, CreateFileFailure>> Handle(
         CreateFileRequest request,
         CancellationToken cancellationToken) => await ValidateRequest(request)
             .Bind(CheckFileExists)
             .Bind(f => CreateFile(f, cancellationToken))
-            .TapError(logger.CreateFileFailed);
+            .TapError(failure => logger.CreateFileFailed(failure.Error));
 
-    private static Result<CreateFileRequest, Error> CheckFileExists(
+    private static Result<CreateFileRequest, CreateFileFailure> CheckFileExists(
         CreateFileRequest request) => File.Exists(request.Name)
-            ? new FileConflictError("FileExists", $"A file with the name '{request.Name}' already exists.")
+            ? (CreateFileFailure)new FileConflictError("FileExists", $"A file with the name '{request.Name}' already exists.")
             : request;
 
-    private async Task<Result<string, Error>> CreateFile(
+    private async Task<Result<string, CreateFileFailure>> CreateFile(
         CreateFileRequest request,
         CancellationToken cancellationToken)
     {
         string filePath = Path.ChangeExtension(request.Name, ExtensionsByMimeType[request.MimeType]);
         CreateDirectoryRequest createDirectory = CreateDirectoryRequest.Create(Path.GetDirectoryName(filePath)!);
-        Result<string, Error> directoryResult = directoryHandler.Handle(createDirectory);
+        Result<string, DirectoryCreateError> directoryResult = directoryHandler.Handle(createDirectory);
         if (directoryResult.IsFailure)
         {
-            return directoryResult.Error;
+            return (CreateFileFailure)directoryResult.Error;
         }
 
         // The file is written under a temporary name and then moved into place, so the pipeline's watchers never see it
@@ -57,7 +60,7 @@ internal sealed class CreateFileHandler(
         catch (IOException ex)
         {
             logger.CreateFileFailed(filePath, ex);
-            return new FileWriteError(filePath);
+            return (CreateFileFailure)new FileWriteError(filePath);
         }
         finally
         {
@@ -67,27 +70,27 @@ internal sealed class CreateFileHandler(
         return filePath;
     }
 
-    private static Result<CreateFileRequest, Error> ValidateRequest(CreateFileRequest request)
+    private static Result<CreateFileRequest, CreateFileFailure> ValidateRequest(CreateFileRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
         {
-            return new ValidationError("NameRequired", "The file name is required.");
+            return (CreateFileFailure)new ValidationError("NameRequired", "The file name is required.");
         }
 
         if (string.IsNullOrWhiteSpace(request.Content))
         {
-            return new ValidationError("ContentRequired", "The file content is required.");
+            return (CreateFileFailure)new ValidationError("ContentRequired", "The file content is required.");
         }
 
         if (string.IsNullOrWhiteSpace(request.MimeType))
         {
-            return new ValidationError("MimeTypeRequired", "The file MIME type is required.");
+            return (CreateFileFailure)new ValidationError("MimeTypeRequired", "The file MIME type is required.");
         }
 
         // Agents choose the MIME type, so the error names the supported ones for the model to correct its call.
         if (!ExtensionsByMimeType.ContainsKey(request.MimeType))
         {
-            return new ValidationError(
+            return (CreateFileFailure)new ValidationError(
                 "MimeTypeUnsupported",
                 $"The MIME type '{request.MimeType}' is not supported. Use one of: {string.Join(", ", ExtensionsByMimeType.Keys)}.");
         }

@@ -64,12 +64,12 @@ public sealed class RecurateTopicCommandHandlerTests
     [Test]
     public async Task TheAuthorRecuratesAnUnknownTopic()
     {
-        Result<ResearchTopic, Error> result = await _handler.Handle(new RecurateTopicCommand("projects--unknown"), CancellationToken.None);
+        Result<ResearchTopic, RecurateTopicFailure> result = await _handler.Handle(new RecurateTopicCommand("projects--unknown"), CancellationToken.None);
 
         ItShouldBeNotFound();
         ItShouldQueueNothing();
 
-        void ItShouldBeNotFound() => result.Error.ShouldBeOfType<TopicNotFoundError>();
+        void ItShouldBeNotFound() => result.Error.Error.ShouldBeOfType<TopicNotFoundError>();
 
         void ItShouldQueueNothing() => _state.CurationRequests.ShouldBeEmpty();
     }

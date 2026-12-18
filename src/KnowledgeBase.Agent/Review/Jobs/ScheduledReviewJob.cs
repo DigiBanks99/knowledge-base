@@ -19,6 +19,7 @@ internal sealed class ScheduledReviewJob(
             await requestReviewHandler
                 .Handle(new RequestReviewWikiCommand(timeProvider.GetUtcNow()), stoppingToken)
                 .Tap(logger.ScheduledReviewRequested)
+                .AsError()
                 .TapError(logger.ErrorOccurred);
         }
     }

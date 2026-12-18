@@ -43,6 +43,6 @@ internal static class SetTopicMuted
             {
                 ValidationError => StatusCodes.Status400BadRequest,
                 TopicNotFoundError => StatusCodes.Status404NotFound,
-                _ => StatusCodes.Status500InternalServerError
+                ResearchStoreError => StatusCodes.Status500InternalServerError
             }));
 }

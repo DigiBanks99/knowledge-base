@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Queries;
 using KnowledgeBase.Agent.Research.Triage;
 
@@ -27,5 +28,8 @@ internal static class GetResearchQuality
         GetResearchQualityQueryHandler handler,
         CancellationToken cancellationToken) => await handler
         .Handle(new GetResearchQualityQuery(), cancellationToken)
-        .Match(Results.Ok, error => Results.Problem(error.Message, statusCode: StatusCodes.Status500InternalServerError));
+        .Match(Results.Ok, error => Results.Problem(error.Message, statusCode: error switch
+        {
+            ResearchStoreError => StatusCodes.Status500InternalServerError
+        }));
 }

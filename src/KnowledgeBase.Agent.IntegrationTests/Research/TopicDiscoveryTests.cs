@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Files;
 using KnowledgeBase.Agent.Files.Tools;
 using KnowledgeBase.Agent.Notes.Commands;
 
@@ -124,7 +125,7 @@ public sealed class TopicDiscoveryTests : IAsyncDisposable
 
     private async Task CaptureAsync()
     {
-        Result<string, Error> captured = await _wiki.Get<CaptureWikiNoteCommandHandler>()
+        Result<string, CreateFileFailure> captured = await _wiki.Get<CaptureWikiNoteCommandHandler>()
             .Handle(new CaptureWikiNoteCommand("note-2026-10-25-093000", "Plant tomatoes in spring."), CancellationToken.None);
         captured.IsSuccess.ShouldBeTrue();
     }

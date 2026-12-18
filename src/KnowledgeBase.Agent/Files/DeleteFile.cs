@@ -12,7 +12,7 @@ public record DeleteFileRequest(string FilePath);
 /// </remarks>
 internal sealed class DeleteFileHandler(ILogger<DeleteFileHandler> logger)
 {
-    public async Task<Result<bool, Error>> Handle(DeleteFileRequest request)
+    public async Task<Result<bool, DeleteFileError>> Handle(DeleteFileRequest request)
     {
         try
         {

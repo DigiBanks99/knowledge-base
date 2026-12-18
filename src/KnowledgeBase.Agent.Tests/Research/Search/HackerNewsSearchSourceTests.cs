@@ -34,7 +34,7 @@ public sealed class HackerNewsSearchSourceTests : IDisposable
             }
             """);
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas framework", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas framework", Since, CancellationToken.None);
 
         ItShouldAskForStoriesNewerThanTheCutoff();
         ItShouldMapEachStory();
@@ -70,8 +70,8 @@ public sealed class HackerNewsSearchSourceTests : IDisposable
     {
         _handler.Respond = _ => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable) { ReasonPhrase = "Service Unavailable" };
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
-        UnitResult<Error> probe = await _source.ProbeAsync(CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        UnitResult<SearchSourceProbeFailure> probe = await _source.ProbeAsync(CancellationToken.None);
 
         ItShouldFailTheSearch();
         ItShouldFailTheProbe();
@@ -88,7 +88,7 @@ public sealed class HackerNewsSearchSourceTests : IDisposable
     {
         _handler.Respond = _ => StubHttpHandler.Json("not json");
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldFail();
 

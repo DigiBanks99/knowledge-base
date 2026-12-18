@@ -1,6 +1,7 @@
 using System.ComponentModel;
 
 using KnowledgeBase.Agent.Facts.Models;
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 
 namespace KnowledgeBase.Agent.Research.Commands;
@@ -17,21 +18,26 @@ public record AddDenyListEntryCommand(
     [property: Description("`Denied` or `Allowed`.")]
     DenyListState State);
 
+/// <summary>What adding a deny-list entry can fail with.</summary>
+internal union AddDenyListEntryFailure(ValidationError, ResearchStoreError);
+
 internal sealed class AddDenyListEntryCommandHandler(
     ILogger<AddDenyListEntryCommandHandler> logger,
     IResearchStore store)
 {
-    public async Task<Result<DenyListEntry, Error>> Handle(
+    public async Task<Result<DenyListEntry, AddDenyListEntryFailure>> Handle(
         AddDenyListEntryCommand request,
         CancellationToken cancellationToken) => await Validate(request)
-        .Bind(_ => store.UpdateDenyListAsync(
+        .MapError(AddDenyListEntryFailure (error) => error)
+        .Bind(_ => store.UpdateDenyListAsync<AddDenyListEntryFailure>(
             denyList => denyList.WithManualEntry(request.Name, request.Kind, request.State),
+            error => error,
             cancellationToken))
         .Map(denyList => denyList.Find(request.Name)!)
         .Tap(entry => logger.DenyListEntrySet(entry.Name, entry.State));
 
-    private static Result<AddDenyListEntryCommand, Error> Validate(AddDenyListEntryCommand request) => Result
-        .Success<AddDenyListEntryCommand, Error>(request)
+    private static Result<AddDenyListEntryCommand, ValidationError> Validate(AddDenyListEntryCommand request) => Result
+        .Success<AddDenyListEntryCommand, ValidationError>(request)
         // A name of only separators has no words to match, so it would be listed but deny nothing.
         .Ensure(
             command => DenyListMatcher.Words(command.Name ?? string.Empty).Length > 0,

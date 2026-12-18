@@ -44,11 +44,12 @@ internal sealed class ReviewRequestWatcher(
 
         await readFileHandler
             .Handle(new ReadFileRequest(requestPath), CancellationToken.None)
+            .AsError()
             .Map(content => ReadRequestTime(requestPath, content))
             .Bind(date => reviewWikiCommandHandler.Handle(
                 new ReviewWikiCommand(Path.GetFileName(requestPath), date),
                 CancellationToken.None))
-            .Bind(_ => moveFileHandler.Handle(new MoveFileRequest(requestPath, completedPath), CancellationToken.None))
+            .Bind(_ => moveFileHandler.Handle(new MoveFileRequest(requestPath, completedPath), CancellationToken.None).AsError())
             .TapError(error => logger.FailedToReviewWiki(requestPath, error));
     }
 

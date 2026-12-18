@@ -16,16 +16,11 @@ internal static class ListAgentProviders
                 .WithName(nameof(ListAgentProviders))
                 .WithSummary("List the agents' providers")
                 .WithDescription("Returns each agent's provider, the deployment's default and the providers it can switch to, with the model each runs.")
-                .Produces<IReadOnlyList<AgentProviderSetting>>()
-                .Produces(StatusCodes.Status500InternalServerError);
+                .Produces<IReadOnlyList<AgentProviderSetting>>();
 
             return endpoints;
         }
     }
 
-    private static IResult Handle(ListAgentProvidersQueryHandler handler) => handler
-        .Handle(new ListAgentProvidersQuery())
-        .Match(
-            Results.Ok,
-            error => Results.Problem(error.Message, statusCode: StatusCodes.Status500InternalServerError));
+    private static IResult Handle(ListAgentProvidersQueryHandler handler) => Results.Ok(handler.Handle(new ListAgentProvidersQuery()));
 }

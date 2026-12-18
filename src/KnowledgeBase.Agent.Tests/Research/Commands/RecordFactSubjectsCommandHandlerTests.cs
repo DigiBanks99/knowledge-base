@@ -1,6 +1,7 @@
 using KnowledgeBase.Agent.Facts.Models;
 using KnowledgeBase.Agent.Research;
 using KnowledgeBase.Agent.Research.Commands;
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -151,7 +152,7 @@ public sealed class RecordFactSubjectsCommandHandlerTests
         {
             await _store.DidNotReceive().ReadDenyListAsync(Arg.Any<CancellationToken>());
             await _store.DidNotReceive()
-                .UpdateDenyListAsync(Arg.Any<Func<DenyList, Result<DenyList, Error>>>(), Arg.Any<CancellationToken>());
+                .UpdateDenyListAsync(Arg.Any<Func<DenyList, Result<DenyList, Error>>>(), Arg.Any<Func<ResearchStoreError, Error>>(), Arg.Any<CancellationToken>());
         }
     }
 
@@ -165,6 +166,6 @@ public sealed class RecordFactSubjectsCommandHandlerTests
         await ItShouldNotChangeTheDenyList();
 
         async Task ItShouldNotChangeTheDenyList() => await _store.DidNotReceive()
-            .UpdateDenyListAsync(Arg.Any<Func<DenyList, Result<DenyList, Error>>>(), Arg.Any<CancellationToken>());
+            .UpdateDenyListAsync(Arg.Any<Func<DenyList, Result<DenyList, Error>>>(), Arg.Any<Func<ResearchStoreError, Error>>(), Arg.Any<CancellationToken>());
     }
 }

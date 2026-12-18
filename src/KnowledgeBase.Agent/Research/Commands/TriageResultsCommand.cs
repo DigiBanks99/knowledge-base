@@ -98,6 +98,7 @@ internal sealed class TriageResultsCommandHandler(
 
         return await store
             .ListPendingBatchesAsync(cancellationToken)
+            .AsError()
             .Bind(batches => TriageAsync([.. batches.OrderBy(batch => batch.SearchedAt)], keeperAvailable, clerkAvailable, cancellationToken));
     }
 
@@ -127,7 +128,7 @@ internal sealed class TriageResultsCommandHandler(
                 continue;
             }
 
-            Result<ResearchTopic?, Error> topic = await store
+            Result<ResearchTopic?, ResearchStoreError> topic = await store
                 .ReadTopicAsync(listed.Topic, cancellationToken)
                 .Map(maybe => maybe.GetValueOrDefault());
             if (topic.IsFailure || topic.Value is null)
@@ -363,7 +364,8 @@ internal sealed class TriageResultsCommandHandler(
             logger.ResultLeftWaiting(topic, result.Url, error);
             return await store
                 .UpdatePendingBatchAsync(topic, batch => Replace(batch, result.Url, waiting => waiting with { Attempts = attempts }), cancellationToken)
-                .Map(_ => false);
+                .Map(_ => false)
+                .AsError();
         }
 
         string failure = $"The Keeper failed {attempts} times: {error.Message}";
@@ -378,7 +380,7 @@ internal sealed class TriageResultsCommandHandler(
     /// </summary>
     private async Task<Result<int, Error>> SummariseAsync(ResearchTopic topic, CallBudget runs, CancellationToken cancellationToken)
     {
-        Result<Maybe<ResearchBatch>, Error> read = await store.ReadPendingBatchAsync(topic.Path, cancellationToken);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> read = await store.ReadPendingBatchAsync(topic.Path, cancellationToken);
         if (read.IsFailure)
         {
             return read.Error;
@@ -469,7 +471,7 @@ internal sealed class TriageResultsCommandHandler(
             ModelPriority.Medium);
 
         // The summary is stored as the tool is called, so a run that fails afterwards has still summarised the result.
-        Result<Maybe<ResearchBatch>, Error> current = await store.ReadPendingBatchAsync(topic.Path, cancellationToken);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> current = await store.ReadPendingBatchAsync(topic.Path, cancellationToken);
         if (current.IsFailure)
         {
             return current.Error;
@@ -498,7 +500,8 @@ internal sealed class TriageResultsCommandHandler(
             logger.SummaryLeftWaiting(topic, result.Url, error);
             return await store
                 .UpdatePendingBatchAsync(topic, batch => ReplaceUnsummarised(batch, result.Url, waiting => waiting with { SummaryAttempts = attempts }), cancellationToken)
-                .Map(_ => false);
+                .Map(_ => false)
+                .AsError();
         }
 
         return await GiveUpSummaryAsync(topic, result.Url, $"The Clerk could not run {attempts} times: {error.Message}", cancellationToken);
@@ -521,7 +524,8 @@ internal sealed class TriageResultsCommandHandler(
                 topic,
                 batch => ReplaceUnsummarised(batch, url, result => result with { Verdict = result.Verdict! with { SummaryFailure = failure } }),
                 cancellationToken)
-            .Map(_ => false);
+            .Map(_ => false)
+            .AsError();
     }
 
     private enum Finish
@@ -538,7 +542,7 @@ internal sealed class TriageResultsCommandHandler(
     /// </summary>
     private async Task<Result<Finish, Error>> FinishAsync(string topic, CancellationToken cancellationToken)
     {
-        Result<Maybe<ResearchBatch>, Error> read = await store.ReadPendingBatchAsync(topic, cancellationToken);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> read = await store.ReadPendingBatchAsync(topic, cancellationToken);
         if (read.IsFailure)
         {
             return read.Error;
@@ -558,7 +562,7 @@ internal sealed class TriageResultsCommandHandler(
             // Nothing to ingest, so there is no outcome to wait for: the topic backs off now, as for a note that filed nothing.
             return await store
                 .UpdateTopicAsync(topic, current => Result.Success<Maybe<ResearchTopic>, Error>(current.Select(existing => existing.Empty())), cancellationToken)
-                .Bind(_ => store.CompleteBatchAsync(topic, cancellationToken))
+                .Bind(_ => store.CompleteBatchAsync(topic, cancellationToken).AsError())
                 .Map(_ => Finish.Completed);
         }
 
@@ -579,14 +583,16 @@ internal sealed class TriageResultsCommandHandler(
         await AppendToSearchRunAsync(batch, [SearchRuns.Noted(note.FileName, timeProvider.GetUtcNow())], cancellationToken);
         return await store
             .AwaitBatchAsync(topic, note.FileName, timeProvider.GetUtcNow(), cancellationToken)
-            .Map(_ => Finish.Awaiting);
+            .Map(_ => Finish.Awaiting)
+            .AsError();
     }
 
     /// <summary>Records a verdict for a result still waiting for one; whether it did says whether the result was judged.</summary>
     private async Task<Result<bool, Error>> RecordAsync(string topic, string url, Verdict verdict, CancellationToken cancellationToken) =>
         await store
             .UpdatePendingBatchAsync(topic, batch => Replace(batch, url, result => result with { Verdict = verdict }), cancellationToken)
-            .Map(batch => batch.HasValue);
+            .Map(batch => batch.HasValue)
+            .AsError();
 
     private static ResearchBatch Replace(ResearchBatch batch, string url, Func<BatchResult, BatchResult> change) => batch with
     {

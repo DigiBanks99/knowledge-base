@@ -2,28 +2,28 @@
 
 internal static class TaskResultExtensions
 {
-    internal static Result<IReadOnlyCollection<T>, Error> ZipResults<T>(
-        this IEnumerable<Result<IReadOnlyCollection<T>, Error>> results)
+    internal static Result<IReadOnlyCollection<T>, TError> ZipResults<T, TError>(
+        this IEnumerable<Result<IReadOnlyCollection<T>, TError>> results)
     {
-        IEnumerable<Result<IReadOnlyCollection<T>, Error>> enumerable =
-            results as Result<IReadOnlyCollection<T>, Error>[]
+        IEnumerable<Result<IReadOnlyCollection<T>, TError>> enumerable =
+            results as Result<IReadOnlyCollection<T>, TError>[]
             ?? results.ToArray();
-        foreach (Result<IReadOnlyCollection<T>, Error> result in enumerable)
+        foreach (Result<IReadOnlyCollection<T>, TError> result in enumerable)
         {
             if (result.IsFailure)
             {
-                return Result.Failure<IReadOnlyCollection<T>, Error>(result.Error);
+                return Result.Failure<IReadOnlyCollection<T>, TError>(result.Error);
             }
         }
 
         return Result
-            .Success<IReadOnlyCollection<T>, Error>(enumerable.SelectMany(r => r.Value).ToList());
+            .Success<IReadOnlyCollection<T>, TError>(enumerable.SelectMany(r => r.Value).ToList());
     }
 
-    internal static async Task<Result<IReadOnlyCollection<T>, Error>> ZipResultsAsync<T>(
-        this IEnumerable<Task<Result<IReadOnlyCollection<T>, Error>>> results)
+    internal static async Task<Result<IReadOnlyCollection<T>, TError>> ZipResultsAsync<T, TError>(
+        this IEnumerable<Task<Result<IReadOnlyCollection<T>, TError>>> results)
     {
-        IEnumerable<Result<IReadOnlyCollection<T>, Error>> taskResults = await Task.WhenAll(results);
+        IEnumerable<Result<IReadOnlyCollection<T>, TError>> taskResults = await Task.WhenAll(results);
 
         return taskResults.ZipResults();
     }

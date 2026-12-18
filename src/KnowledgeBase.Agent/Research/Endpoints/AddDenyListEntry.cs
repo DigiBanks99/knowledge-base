@@ -1,4 +1,5 @@
 using KnowledgeBase.Agent.Research.Commands;
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 
 using Microsoft.AspNetCore.Mvc;
@@ -36,6 +37,6 @@ internal static class AddDenyListEntry
             error => Results.Problem(error.Message, statusCode: error switch
             {
                 ValidationError => StatusCodes.Status400BadRequest,
-                _ => StatusCodes.Status500InternalServerError
+                ResearchStoreError => StatusCodes.Status500InternalServerError
             }));
 }

@@ -8,6 +8,9 @@ namespace KnowledgeBase.Agent.Research.Commands;
 /// <param name="Slug">The topic's slug, as the Topics page lists it.</param>
 public record ResearchTopicNowCommand(string Slug);
 
+/// <summary>What searching a topic at the author's request can fail with: a slug that names no topic, or the search.</summary>
+internal union ResearchTopicNowFailure(ValidationError, TopicSearchFailure);
+
 internal sealed class ResearchTopicNowCommandHandler(
     TopicSearch topicSearch,
     PendingResultFetch pendingResultFetch,
@@ -18,11 +21,14 @@ internal sealed class ResearchTopicNowCommandHandler(
     /// or one whose last results are still waiting is refused. The results' pages are then fetched in the background,
     /// as that takes minutes; the Topics page shows them as they arrive.
     /// </summary>
-    public async Task<Result<TopicSearchOutcome, Error>> Handle(
+    public async Task<Result<TopicSearchOutcome, ResearchTopicNowFailure>> Handle(
         ResearchTopicNowCommand request,
         CancellationToken cancellationToken) => await TopicSlugs
         .Resolve(request.Slug, wikiPaths)
-        .Bind(topic => topicSearch.SearchAsync(topic, SearchStart.ResearchNow, cancellationToken))
+        .MapError(ResearchTopicNowFailure (error) => error)
+        .Bind(topic => topicSearch
+            .SearchAsync(topic, SearchStart.ResearchNow, cancellationToken)
+            .MapError(ResearchTopicNowFailure (error) => error))
         .Tap(searched =>
         {
             if (searched.Kept > 0)

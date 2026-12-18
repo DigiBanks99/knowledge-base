@@ -44,7 +44,7 @@ internal static class CaptureNote
                 {
                     ValidationError => StatusCodes.Status400BadRequest,
                     FileConflictError => StatusCodes.Status409Conflict,
-                    _ => StatusCodes.Status500InternalServerError
+                    DirectoryCreateError or FileWriteError => StatusCodes.Status500InternalServerError
                 }));
     }
 }

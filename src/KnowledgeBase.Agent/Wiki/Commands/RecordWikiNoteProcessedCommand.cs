@@ -12,7 +12,7 @@ internal sealed class RecordWikiNoteProcessedCommandHandler(
 {
     private readonly WikiConfigurationSettings _settings = settings.Value;
 
-    public Task<Result<string, Error>> Handle(RecordWikiNoteProcessedCommand request, CancellationToken cancellationToken)
+    public Task<Result<string, MoveFileFailure>> Handle(RecordWikiNoteProcessedCommand request, CancellationToken cancellationToken)
     {
         string destinationPath = Path.Combine(_settings.ProcessedNotesDirectory, Path.GetFileName(request.NotePath));
         MoveFileRequest moveFileRequest = new(request.NotePath, destinationPath);

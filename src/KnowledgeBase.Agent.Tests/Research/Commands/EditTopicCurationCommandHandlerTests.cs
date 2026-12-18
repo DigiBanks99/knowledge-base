@@ -41,7 +41,7 @@ public sealed class EditTopicCurationCommandHandlerTests
     [Test]
     public async Task TheAuthorEditsACuration()
     {
-        Result<ResearchTopic, Error> result = await _handler.Handle(
+        Result<ResearchTopic, EditTopicCurationFailure> result = await _handler.Handle(
             new EditTopicCurationCommand("learning--okf.md", " News about the Open Knowledge Format for data packages. ", ["open knowledge format", " okf data package "]),
             CancellationToken.None);
 
@@ -74,14 +74,14 @@ public sealed class EditTopicCurationCommandHandlerTests
     [Test]
     public async Task TheAuthorPutsADeniedNameInAQuery()
     {
-        Result<ResearchTopic, Error> result = await _handler.Handle(
+        Result<ResearchTopic, EditTopicCurationFailure> result = await _handler.Handle(
             new EditTopicCurationCommand("learning--okf.md", "News about the Open Knowledge Format.", ["jane doe okf"]),
             CancellationToken.None);
 
         ItShouldBeRefusedAsThePlebWouldBe();
         ItShouldChangeNothing();
 
-        void ItShouldBeRefusedAsThePlebWouldBe() => result.Error.Code.ShouldBe("DeniedNameInQuery");
+        void ItShouldBeRefusedAsThePlebWouldBe() => result.Error.Error.Code.ShouldBe("DeniedNameInQuery");
 
         void ItShouldChangeNothing()
         {

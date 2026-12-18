@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Files;
 using KnowledgeBase.Agent.Notes.Queries;
 
 namespace KnowledgeBase.Agent.IntegrationTests.Notes;
@@ -23,7 +24,7 @@ public sealed class ListWikiNotesQueryHandlerTests : IAsyncDisposable
         string processedNote = _wiki.Write(_wiki.Settings.ProcessedNotesDirectory, "note-2026-10-23-120000.md", "Processed.");
         string failedNote = _wiki.Write(_wiki.Settings.FailedNotesDirectory, "note-2026-10-24-100000.md", "Failed.");
 
-        Result<KnowledgeBase.Agent.Notes.Models.Notes, Error> notes = _handler.Handle(new ListWikiNotesQuery());
+        Result<KnowledgeBase.Agent.Notes.Models.Notes, ListFilesFailure> notes = _handler.Handle(new ListWikiNotesQuery());
 
         ItShouldListEveryFolder();
 

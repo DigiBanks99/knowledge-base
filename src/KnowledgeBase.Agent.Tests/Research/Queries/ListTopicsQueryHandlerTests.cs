@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Queries;
 
@@ -21,7 +22,7 @@ public sealed class ListTopicsQueryHandlerTests
         _state.CurationRequests["learning/rust.md"] = new CurationRequest("learning/rust.md", [], Discovered);
         _state.CurationRequests["plans/q4.md"] = new CurationRequest("plans/q4.md", [], Discovered);
 
-        Result<IReadOnlyList<TopicSummary>, Error> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
+        Result<IReadOnlyList<TopicSummary>, ResearchStoreError> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
 
         ItShouldListThemByPath();
         ItShouldDeriveEachState();
@@ -50,7 +51,7 @@ public sealed class ListTopicsQueryHandlerTests
         };
         _state.CurationRequests["projects/answered"] = new CurationRequest("projects/answered", [], Discovered, ByAuthor: true);
 
-        Result<IReadOnlyList<TopicSummary>, Error> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
+        Result<IReadOnlyList<TopicSummary>, ResearchStoreError> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
 
         ItShouldShowAnUnansweredQuestionAsNeedingReview();
         ItShouldShowAnAnsweredOneAsWaitingForTheCuration();
@@ -72,7 +73,7 @@ public sealed class ListTopicsQueryHandlerTests
         _state.Topics["learning/okf.md"] = ResearchTopic.New("learning/okf.md", Discovered) with { ReviewQuestion = "Which OKF?" };
         _state.FailedCurations["learning/okf.md"] = new FailedCuration(new CurationRequest("learning/okf.md", [], Discovered, ByAuthor: true), "No verdict.", Discovered);
 
-        Result<IReadOnlyList<TopicSummary>, Error> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
+        Result<IReadOnlyList<TopicSummary>, ResearchStoreError> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
 
         ItShouldShowTheFailureRatherThanAskAgain();
 
@@ -85,7 +86,7 @@ public sealed class ListTopicsQueryHandlerTests
         _state.Topics["projects/atlas"] = ResearchTopic.New("projects/atlas", Discovered) with { Queries = ["atlas"], Pinned = true };
         _state.FailedCurations["projects/atlas"] = new FailedCuration(new CurationRequest("projects/atlas", [], Discovered), "Pinned.", Discovered);
 
-        Result<IReadOnlyList<TopicSummary>, Error> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
+        Result<IReadOnlyList<TopicSummary>, ResearchStoreError> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
 
         ItShouldLetTheEditSupersedeTheFailure();
 
@@ -103,7 +104,7 @@ public sealed class ListTopicsQueryHandlerTests
         _state.FailedCurations["projects/beta"] = new FailedCuration(new CurationRequest("projects/beta", [], Discovered), "No verdict.", Discovered);
         _state.CurationRequests["projects/beta"] = new CurationRequest("projects/beta", ["projects/beta/index.md"], curated);
 
-        Result<IReadOnlyList<TopicSummary>, Error> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
+        Result<IReadOnlyList<TopicSummary>, ResearchStoreError> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
 
         ItShouldShowTheFailure();
         ItShouldShowANewerRequestAsWaiting();
@@ -122,7 +123,7 @@ public sealed class ListTopicsQueryHandlerTests
         _state.Topics["projects/atlas"] = ResearchTopic.New("projects/atlas", Discovered);
         _state.PendingBatches["edited-by-hand"] = new ResearchBatch(null!, Discovered, []);
 
-        Result<IReadOnlyList<TopicSummary>, Error> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
+        Result<IReadOnlyList<TopicSummary>, ResearchStoreError> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
 
         ItShouldStillListTheTopics();
 
@@ -150,7 +151,7 @@ public sealed class ListTopicsQueryHandlerTests
                 new BatchResult("beta", "https://example.com/two", new SearchResult("https://example.com/two", "Two", null, "SearXNG", null))
             ]);
 
-        Result<IReadOnlyList<TopicSummary>, Error> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
+        Result<IReadOnlyList<TopicSummary>, ResearchStoreError> result = await _handler.Handle(new ListTopicsQuery(), CancellationToken.None);
 
         ItShouldShowResultsWaitingForTriageFirst();
         ItShouldCountThePendingResults();

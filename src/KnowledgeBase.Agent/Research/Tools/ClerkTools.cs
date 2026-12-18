@@ -1,5 +1,6 @@
 using System.ComponentModel;
 
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Triage;
 using KnowledgeBase.Agent.Runs;
@@ -36,7 +37,7 @@ internal sealed class ClerkTools(AgentRunTracker runTracker, IResearchStore stor
             : throw new InvalidOperationException("There is no result to summarise: this tool only works during a Clerk run.");
 
         string? refusal = null;
-        Result<Maybe<ResearchBatch>, Error> updated = await store.UpdatePendingBatchAsync(
+        Result<Maybe<ResearchBatch>, ResearchStoreError> updated = await store.UpdatePendingBatchAsync(
             run.Topic!,
             batch =>
             {

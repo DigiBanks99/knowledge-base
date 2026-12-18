@@ -32,7 +32,7 @@ public sealed class ResearchStoreTests : IDisposable
     [Test]
     public async Task NothingHasBeenDeniedYet()
     {
-        Result<DenyList, Error> denyList = await _store.ReadDenyListAsync(CancellationToken.None);
+        Result<DenyList, ResearchStoreError> denyList = await _store.ReadDenyListAsync(CancellationToken.None);
 
         ItShouldReadAnEmptyDenyList();
 
@@ -43,7 +43,7 @@ public sealed class ResearchStoreTests : IDisposable
     public async Task TheDenyListIsUpdated()
     {
         await _store.UpdateDenyListAsync(denyList => denyList.WithAutomatic(JaneDoe.Name, JaneDoe.Kind), CancellationToken.None);
-        Result<DenyList, Error> read = await new ResearchStore(Options.Create(_settings)).ReadDenyListAsync(CancellationToken.None);
+        Result<DenyList, ResearchStoreError> read = await new ResearchStore(Options.Create(_settings)).ReadDenyListAsync(CancellationToken.None);
 
         ItShouldPersistItUnderTheResearchDirectory();
         ItShouldReadItBack();
@@ -60,7 +60,7 @@ public sealed class ResearchStoreTests : IDisposable
         await Task.WhenAll(Enumerable.Range(1, 20).Select(index => _store.UpdateDenyListAsync(
             denyList => denyList.WithAutomatic($"Person {index}", SubjectKind.Person),
             CancellationToken.None)));
-        Result<DenyList, Error> read = await _store.ReadDenyListAsync(CancellationToken.None);
+        Result<DenyList, ResearchStoreError> read = await _store.ReadDenyListAsync(CancellationToken.None);
 
         ItShouldKeepEveryUpdate();
 
@@ -73,9 +73,9 @@ public sealed class ResearchStoreTests : IDisposable
         await _store.UpdateDenyListAsync(denyList => denyList.WithAutomatic(JaneDoe.Name, JaneDoe.Kind), CancellationToken.None);
 
         Result<DenyList, Error> result = await _store.UpdateDenyListAsync(
-            denyList => denyList.WithManual("Unknown", DenyListState.Allowed),
+            denyList => denyList.WithManual("Unknown", DenyListState.Allowed).AsError(),
             CancellationToken.None);
-        Result<DenyList, Error> read = await _store.ReadDenyListAsync(CancellationToken.None);
+        Result<DenyList, ResearchStoreError> read = await _store.ReadDenyListAsync(CancellationToken.None);
 
         ItShouldReturnTheFailure();
         ItShouldKeepTheDenyListAsItWas();
@@ -91,7 +91,7 @@ public sealed class ResearchStoreTests : IDisposable
         ResearchTopic topic = ResearchTopic.New("projects/garden", Discovered);
 
         await _store.UpdateTopicAsync(topic.Path, _ => Maybe.From(topic), CancellationToken.None);
-        Result<IReadOnlyList<ResearchTopic>, Error> read = await new ResearchStore(Options.Create(_settings)).ListTopicsAsync(CancellationToken.None);
+        Result<IReadOnlyList<ResearchTopic>, ResearchStoreError> read = await new ResearchStore(Options.Create(_settings)).ListTopicsAsync(CancellationToken.None);
 
         ItShouldKeepItUnderItsSlug();
         ItShouldReadItBack();
@@ -110,7 +110,7 @@ public sealed class ResearchStoreTests : IDisposable
     {
         await _store.RequestCurationAsync(new CurationRequest("projects/garden", ["projects/garden/a.md"], Discovered), CancellationToken.None);
         await _store.RequestCurationAsync(new CurationRequest("projects/garden", ["projects/garden/b.md"], Discovered.AddHours(1)), CancellationToken.None);
-        Result<IReadOnlyList<CurationRequest>, Error> read = await _store.ListCurationRequestsAsync(CancellationToken.None);
+        Result<IReadOnlyList<CurationRequest>, ResearchStoreError> read = await _store.ListCurationRequestsAsync(CancellationToken.None);
 
         ItShouldKeepOneRequestFile();
         ItShouldMergeTheChanges();
@@ -149,7 +149,7 @@ public sealed class ResearchStoreTests : IDisposable
         await _store.FailCurationAsync(new FailedCuration(request, "No verdict.", Discovered), CancellationToken.None);
         CurationRequest again = await RequestCurationAsync("projects/garden", "projects/garden/beds.md");
 
-        UnitResult<Error> result = await _store.CompleteCurationAsync(again, CancellationToken.None);
+        UnitResult<ResearchStoreError> result = await _store.CompleteCurationAsync(again, CancellationToken.None);
 
         ItShouldSucceed();
         ItShouldRemoveTheRequest();
@@ -167,8 +167,8 @@ public sealed class ResearchStoreTests : IDisposable
     {
         CurationRequest request = await RequestCurationAsync("projects/garden", "projects/garden/index.md");
 
-        UnitResult<Error> result = await _store.FailCurationAsync(new FailedCuration(request, "No verdict.", Discovered), CancellationToken.None);
-        Result<IReadOnlyList<FailedCuration>, Error> failed = await _store.ListFailedCurationsAsync(CancellationToken.None);
+        UnitResult<ResearchStoreError> result = await _store.FailCurationAsync(new FailedCuration(request, "No verdict.", Discovered), CancellationToken.None);
+        Result<IReadOnlyList<FailedCuration>, ResearchStoreError> failed = await _store.ListFailedCurationsAsync(CancellationToken.None);
 
         ItShouldSucceed();
         ItShouldMoveTheRequestToTheFailedFolder();
@@ -194,7 +194,7 @@ public sealed class ResearchStoreTests : IDisposable
         await RequestCurationAsync("projects/garden", "projects/garden/beds.md", minutesLater: 5);
 
         await _store.CompleteCurationAsync(curated, CancellationToken.None);
-        Result<IReadOnlyList<CurationRequest>, Error> waiting = await _store.ListCurationRequestsAsync(CancellationToken.None);
+        Result<IReadOnlyList<CurationRequest>, ResearchStoreError> waiting = await _store.ListCurationRequestsAsync(CancellationToken.None);
 
         ItShouldKeepTheNewerRequestWaiting();
 
@@ -218,7 +218,7 @@ public sealed class ResearchStoreTests : IDisposable
     private async Task<CurationRequest> RequestCurationAsync(string topic, string changedPath, int minutesLater = 0)
     {
         await _store.UpdateTopicAsync(topic, current => current.HasValue ? current : Maybe.From(ResearchTopic.New(topic, Discovered)), CancellationToken.None);
-        Result<CurationRequest, Error> requested = await _store.RequestCurationAsync(
+        Result<CurationRequest, ResearchStoreError> requested = await _store.RequestCurationAsync(
             new CurationRequest(topic, [changedPath], Discovered.AddMinutes(minutesLater)),
             CancellationToken.None);
         return requested.Value;
@@ -235,7 +235,7 @@ public sealed class ResearchStoreTests : IDisposable
             "projects/garden",
             _ => Maybe.From(ResearchTopic.New("projects/garden", Discovered)),
             CancellationToken.None);
-        Result<IReadOnlyList<ResearchTopic>, Error> listed = await _store.ListTopicsAsync(CancellationToken.None);
+        Result<IReadOnlyList<ResearchTopic>, ResearchStoreError> listed = await _store.ListTopicsAsync(CancellationToken.None);
 
         ItShouldRefuseToOverwriteIt();
         ItShouldSkipItInTheListing();
@@ -258,7 +258,7 @@ public sealed class ResearchStoreTests : IDisposable
         Directory.CreateDirectory(_settings.ResearchDirectory);
         await File.WriteAllTextAsync(_settings.DenyListPath, content);
 
-        Result<DenyList, Error> read = await _store.ReadDenyListAsync(CancellationToken.None);
+        Result<DenyList, ResearchStoreError> read = await _store.ReadDenyListAsync(CancellationToken.None);
         Result<DenyList, Error> updated = await _store.UpdateDenyListAsync(
             denyList => denyList.WithAutomatic(JaneDoe.Name, JaneDoe.Kind),
             CancellationToken.None);
@@ -281,10 +281,10 @@ public sealed class ResearchStoreTests : IDisposable
         await _store.UpdateTopicAsync("projects/garden", _ => Maybe.From(ResearchTopic.New("projects/garden", Discovered)), CancellationToken.None);
         ResearchBatch batch = Batch("projects/garden");
 
-        Result<Maybe<ResearchBatch>, Error> written = await _store.WritePendingBatchAsync(batch, CancellationToken.None);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> written = await _store.WritePendingBatchAsync(batch, CancellationToken.None);
         ResearchStore restarted = new(Options.Create(_settings));
-        Result<IReadOnlyList<ResearchBatch>, Error> listed = await restarted.ListPendingBatchesAsync(CancellationToken.None);
-        Result<Maybe<ResearchBatch>, Error> read = await restarted.ReadPendingBatchAsync("projects/garden", CancellationToken.None);
+        Result<IReadOnlyList<ResearchBatch>, ResearchStoreError> listed = await restarted.ListPendingBatchesAsync(CancellationToken.None);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> read = await restarted.ReadPendingBatchAsync("projects/garden", CancellationToken.None);
 
         ItShouldPersistItUnderThePendingBatches();
         ItShouldReadItBack();
@@ -309,11 +309,11 @@ public sealed class ResearchStoreTests : IDisposable
         await _store.WritePendingBatchAsync(Batch("projects/garden"), CancellationToken.None);
         FetchedPage page = FetchedPage.Content(Discovered, "# Raised beds", truncated: false);
 
-        Result<Maybe<ResearchBatch>, Error> updated = await _store.UpdatePendingBatchAsync(
+        Result<Maybe<ResearchBatch>, ResearchStoreError> updated = await _store.UpdatePendingBatchAsync(
             "projects/garden",
             batch => batch with { Results = [.. batch.Results.Select(result => result with { Page = page })] },
             CancellationToken.None);
-        Result<Maybe<ResearchBatch>, Error> read = await new ResearchStore(Options.Create(_settings))
+        Result<Maybe<ResearchBatch>, ResearchStoreError> read = await new ResearchStore(Options.Create(_settings))
             .ReadPendingBatchAsync("projects/garden", CancellationToken.None);
 
         ItShouldKeepThePageWithItsResult();
@@ -328,7 +328,7 @@ public sealed class ResearchStoreTests : IDisposable
     [Test]
     public async Task AResultIsFetchedForABatchThatIsGone()
     {
-        Result<Maybe<ResearchBatch>, Error> updated = await _store.UpdatePendingBatchAsync(
+        Result<Maybe<ResearchBatch>, ResearchStoreError> updated = await _store.UpdatePendingBatchAsync(
             "projects/garden",
             batch => batch,
             CancellationToken.None);
@@ -348,10 +348,10 @@ public sealed class ResearchStoreTests : IDisposable
         await _store.UpdateTopicAsync("projects/garden", _ => Maybe.From(ResearchTopic.New("projects/garden", Discovered)), CancellationToken.None);
         await _store.WritePendingBatchAsync(Batch("projects/garden"), CancellationToken.None);
 
-        Result<Maybe<AwaitingBatch>, Error> awaiting = await _store.AwaitBatchAsync("projects/garden", "research-projects--garden.md", Discovered, CancellationToken.None);
+        Result<Maybe<AwaitingBatch>, ResearchStoreError> awaiting = await _store.AwaitBatchAsync("projects/garden", "research-projects--garden.md", Discovered, CancellationToken.None);
         ResearchStore restarted = new(Options.Create(_settings));
-        Result<IReadOnlySet<string>, Error> inFlight = await restarted.ListTopicsInFlightAsync(CancellationToken.None);
-        Result<Maybe<ResearchBatch>, Error> pending = await restarted.ReadPendingBatchAsync("projects/garden", CancellationToken.None);
+        Result<IReadOnlySet<string>, ResearchStoreError> inFlight = await restarted.ListTopicsInFlightAsync(CancellationToken.None);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> pending = await restarted.ReadPendingBatchAsync("projects/garden", CancellationToken.None);
 
         ItShouldMoveTheBatchToTheAwaitingBatches();
         ItShouldKeepTheTopicInFlight();
@@ -375,8 +375,8 @@ public sealed class ResearchStoreTests : IDisposable
         await _store.UpdateTopicAsync("projects/garden", _ => Maybe.From(ResearchTopic.New("projects/garden", Discovered)), CancellationToken.None);
         await _store.WritePendingBatchAsync(Batch("projects/garden"), CancellationToken.None);
 
-        Result<Maybe<ResearchBatch>, Error> completed = await _store.CompleteBatchAsync("projects/garden", CancellationToken.None);
-        Result<IReadOnlySet<string>, Error> inFlight = await _store.ListTopicsInFlightAsync(CancellationToken.None);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> completed = await _store.CompleteBatchAsync("projects/garden", CancellationToken.None);
+        Result<IReadOnlySet<string>, ResearchStoreError> inFlight = await _store.ListTopicsInFlightAsync(CancellationToken.None);
 
         ItShouldMoveTheBatchToTheCompletedBatches();
         ItShouldFreeTheTopic();
@@ -411,8 +411,8 @@ public sealed class ResearchStoreTests : IDisposable
             },
             CancellationToken.None);
 
-        Result<Maybe<ResearchBatch>, Error> pending = await _store.ReadPendingBatchAsync("projects/garden", CancellationToken.None);
-        Result<Maybe<ResearchBatch>, Error> completed = await _store.CompleteBatchAsync("projects/garden", CancellationToken.None);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> pending = await _store.ReadPendingBatchAsync("projects/garden", CancellationToken.None);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> completed = await _store.CompleteBatchAsync("projects/garden", CancellationToken.None);
         string stored = await File.ReadAllTextAsync(Directory.EnumerateFiles(_settings.CompletedBatchesDirectory).Single());
 
         ItShouldKeepTheSnippetsWhileItIsPending();
@@ -442,7 +442,7 @@ public sealed class ResearchStoreTests : IDisposable
         await _store.AwaitBatchAsync("projects/garden", "research-projects--garden.md", Discovered, CancellationToken.None);
 
         await _store.CompleteAwaitingBatchAsync("projects/garden", IngestionOutcome.Positive, Discovered.AddHours(2), CancellationToken.None);
-        Result<IReadOnlyList<ResearchBatch>, Error> stored = await _store.ListTopicBatchesAsync("projects/garden", CancellationToken.None);
+        Result<IReadOnlyList<ResearchBatch>, ResearchStoreError> stored = await _store.ListTopicBatchesAsync("projects/garden", CancellationToken.None);
 
         ItShouldStoreNoSnippetOrSearchTitle();
         ItShouldRemoveTheAwaitingCopy();
@@ -461,14 +461,14 @@ public sealed class ResearchStoreTests : IDisposable
         await _store.WritePendingBatchAsync(Batch("projects/garden"), CancellationToken.None);
         await _store.AwaitBatchAsync("projects/garden", "research-projects--garden.md", Discovered, CancellationToken.None);
 
-        Result<IReadOnlyList<AwaitingBatch>, Error> listed = await _store.ListAwaitingBatchesAsync(CancellationToken.None);
-        Result<Maybe<ResearchBatch>, Error> completed = await _store.CompleteAwaitingBatchAsync(
+        Result<IReadOnlyList<AwaitingBatch>, ResearchStoreError> listed = await _store.ListAwaitingBatchesAsync(CancellationToken.None);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> completed = await _store.CompleteAwaitingBatchAsync(
             "projects/garden",
             IngestionOutcome.Positive,
             Discovered.AddHours(2),
             CancellationToken.None);
-        Result<IReadOnlySet<string>, Error> inFlight = await _store.ListTopicsInFlightAsync(CancellationToken.None);
-        Result<IReadOnlyList<ResearchBatch>, Error> stored = await _store.ListTopicBatchesAsync("projects/garden", CancellationToken.None);
+        Result<IReadOnlySet<string>, ResearchStoreError> inFlight = await _store.ListTopicsInFlightAsync(CancellationToken.None);
+        Result<IReadOnlyList<ResearchBatch>, ResearchStoreError> stored = await _store.ListTopicBatchesAsync("projects/garden", CancellationToken.None);
 
         ItShouldListTheBatchWithItsNote();
         ItShouldMoveTheBatchToTheCompletedBatches();
@@ -502,17 +502,18 @@ public sealed class ResearchStoreTests : IDisposable
         await _store.WritePendingBatchAsync(Judged(Batch("projects/garden") with { SearchedAt = Discovered.AddDays(2) }), CancellationToken.None);
         string url = Batch("projects/garden").Results[0].Url;
 
-        Result<Maybe<BatchResult>, Error> markedCompleted = await _store.MarkResultAsync("projects/garden", Discovered, url, ResultMark.Noise, Allowed, CancellationToken.None);
-        Result<Maybe<BatchResult>, Error> markedPending = await _store.MarkResultAsync("projects/garden", Discovered.AddDays(2), url, ResultMark.Useful, Allowed, CancellationToken.None);
-        Result<Maybe<BatchResult>, Error> unknown = await _store.MarkResultAsync("projects/garden", Discovered.AddDays(5), url, ResultMark.Useful, Allowed, CancellationToken.None);
+        Result<Maybe<BatchResult>, Error> markedCompleted = await _store.MarkResultAsync("projects/garden", Discovered, url, ResultMark.Noise, Allowed, Error (error) => error, CancellationToken.None);
+        Result<Maybe<BatchResult>, Error> markedPending = await _store.MarkResultAsync("projects/garden", Discovered.AddDays(2), url, ResultMark.Useful, Allowed, Error (error) => error, CancellationToken.None);
+        Result<Maybe<BatchResult>, Error> unknown = await _store.MarkResultAsync("projects/garden", Discovered.AddDays(5), url, ResultMark.Useful, Allowed, Error (error) => error, CancellationToken.None);
         Result<Maybe<BatchResult>, Error> refused = await _store.MarkResultAsync(
             "projects/garden",
             Discovered.AddDays(2),
             url,
             ResultMark.Noise,
             _ => new ValidationError("Refused", "Not this one."),
+            Error (error) => error,
             CancellationToken.None);
-        Result<IReadOnlyList<ResearchBatch>, Error> stored = await _store.ListTopicBatchesAsync("projects/garden", CancellationToken.None);
+        Result<IReadOnlyList<ResearchBatch>, ResearchStoreError> stored = await _store.ListTopicBatchesAsync("projects/garden", CancellationToken.None);
 
         ItShouldMarkBothResults();
         ItShouldStoreEachMarkWithItsBatch();
@@ -553,7 +554,7 @@ public sealed class ResearchStoreTests : IDisposable
         await _store.CompleteBatchAsync("projects/garden", CancellationToken.None);
         await _store.WritePendingBatchAsync(Batch("projects/garden"), CancellationToken.None);
 
-        Result<IReadOnlyList<ResearchBatch>, Error> listed = await _store.ListTopicBatchesAsync("projects/garden", CancellationToken.None);
+        Result<IReadOnlyList<ResearchBatch>, ResearchStoreError> listed = await _store.ListTopicBatchesAsync("projects/garden", CancellationToken.None);
 
         ItShouldListTheBatchOnce();
 
@@ -569,7 +570,7 @@ public sealed class ResearchStoreTests : IDisposable
         File.SetLastWriteTimeUtc(Directory.EnumerateFiles(_settings.CompletedBatchesDirectory).Single(), Discovered.UtcDateTime);
         await _store.WritePendingBatchAsync(Batch("projects/garden") with { SearchedAt = Discovered.AddDays(10) }, CancellationToken.None);
 
-        Result<IReadOnlyList<ResearchBatch>, Error> recent = await _store.ListRecentBatchesAsync(Discovered.AddDays(3), CancellationToken.None);
+        Result<IReadOnlyList<ResearchBatch>, ResearchStoreError> recent = await _store.ListRecentBatchesAsync(Discovered.AddDays(3), CancellationToken.None);
 
         ItShouldListOnlyThePendingBatch();
 
@@ -589,7 +590,7 @@ public sealed class ResearchStoreTests : IDisposable
         File.SetLastWriteTimeUtc(files[0], Discovered.UtcDateTime.AddDays(1));
         File.SetLastWriteTimeUtc(files[1], Discovered.UtcDateTime.AddDays(40));
 
-        Result<int, Error> pruned = await _store.PruneCompletedBatchesAsync(Discovered.AddDays(30), CancellationToken.None);
+        Result<int, ResearchStoreError> pruned = await _store.PruneCompletedBatchesAsync(Discovered.AddDays(30), CancellationToken.None);
 
         ItShouldDeleteOnlyTheOldOne();
 
@@ -603,8 +604,8 @@ public sealed class ResearchStoreTests : IDisposable
     [Test]
     public async Task ABatchIsMovedThatIsGone()
     {
-        Result<Maybe<AwaitingBatch>, Error> awaiting = await _store.AwaitBatchAsync("projects/garden", "note.md", Discovered, CancellationToken.None);
-        Result<Maybe<ResearchBatch>, Error> completed = await _store.CompleteBatchAsync("projects/garden", CancellationToken.None);
+        Result<Maybe<AwaitingBatch>, ResearchStoreError> awaiting = await _store.AwaitBatchAsync("projects/garden", "note.md", Discovered, CancellationToken.None);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> completed = await _store.CompleteBatchAsync("projects/garden", CancellationToken.None);
 
         ItShouldMoveNothing();
 
@@ -622,8 +623,8 @@ public sealed class ResearchStoreTests : IDisposable
         Directory.CreateDirectory(_settings.PendingBatchesDirectory);
         await File.WriteAllTextAsync(Path.Combine(_settings.PendingBatchesDirectory, "projects--garden.json"), "{ not json");
 
-        Result<IReadOnlySet<string>, Error> inFlight = await _store.ListTopicsInFlightAsync(CancellationToken.None);
-        Result<IReadOnlyList<ResearchBatch>, Error> listed = await _store.ListPendingBatchesAsync(CancellationToken.None);
+        Result<IReadOnlySet<string>, ResearchStoreError> inFlight = await _store.ListTopicsInFlightAsync(CancellationToken.None);
+        Result<IReadOnlyList<ResearchBatch>, ResearchStoreError> listed = await _store.ListPendingBatchesAsync(CancellationToken.None);
 
         ItShouldStillCountItsTopicAsInFlight();
         ItShouldSkipItInTheListing();
@@ -637,7 +638,7 @@ public sealed class ResearchStoreTests : IDisposable
     [Test]
     public async Task ATopicIsPrunedWhileItIsSearched()
     {
-        Result<Maybe<ResearchBatch>, Error> written = await _store.WritePendingBatchAsync(Batch("projects/garden"), CancellationToken.None);
+        Result<Maybe<ResearchBatch>, ResearchStoreError> written = await _store.WritePendingBatchAsync(Batch("projects/garden"), CancellationToken.None);
 
         ItShouldWriteNoBatch();
 
@@ -679,7 +680,7 @@ public sealed class ResearchStoreTests : IDisposable
     [Test]
     public async Task NoDomainsHaveBeenBlocked()
     {
-        Result<BlockedDomains, Error> blocked = await _store.ReadBlockedDomainsAsync(CancellationToken.None);
+        Result<BlockedDomains, ResearchStoreError> blocked = await _store.ReadBlockedDomainsAsync(CancellationToken.None);
 
         ItShouldBlockNothing();
 
@@ -692,7 +693,7 @@ public sealed class ResearchStoreTests : IDisposable
         Directory.CreateDirectory(_settings.ResearchDirectory);
         await File.WriteAllTextAsync(_settings.BlockedDomainsPath, """{ "blocked": ["contentfarm.example"] }""");
 
-        Result<BlockedDomains, Error> blocked = await _store.ReadBlockedDomainsAsync(CancellationToken.None);
+        Result<BlockedDomains, ResearchStoreError> blocked = await _store.ReadBlockedDomainsAsync(CancellationToken.None);
 
         ItShouldReadThem();
 
@@ -707,7 +708,7 @@ public sealed class ResearchStoreTests : IDisposable
         Directory.CreateDirectory(_settings.ResearchDirectory);
         await File.WriteAllTextAsync(_settings.BlockedDomainsPath, content);
 
-        Result<BlockedDomains, Error> blocked = await _store.ReadBlockedDomainsAsync(CancellationToken.None);
+        Result<BlockedDomains, ResearchStoreError> blocked = await _store.ReadBlockedDomainsAsync(CancellationToken.None);
 
         ItShouldRefuseToReadThem();
 

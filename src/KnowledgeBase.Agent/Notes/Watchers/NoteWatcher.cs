@@ -58,7 +58,7 @@ internal sealed class NoteWatcher(
             string newPath = Path.Combine(_wikiConfigurationSettings.NewNotesDirectory, Path.GetFileName(notePath));
             await moveFileHandler
                 .Handle(new MoveFileRequest(notePath, newPath), CancellationToken.None)
-                .TapError(error => logger.FailedToProcessNewNote(notePath, error));
+                .TapError(failure => logger.FailedToProcessNewNote(notePath, failure.Error));
         }
     }
 }

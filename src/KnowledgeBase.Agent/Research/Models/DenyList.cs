@@ -64,7 +64,7 @@ public sealed partial record DenyList(IReadOnlyList<DenyListEntry> Entries, bool
     }
 
     /// <summary>Records the author's decision for an existing entry, which classification will never change again.</summary>
-    public Result<DenyList, Error> WithManual(string name, DenyListState state)
+    internal Result<DenyList, DenyListEntryNotFoundError> WithManual(string name, DenyListState state)
     {
         DenyListEntry? entry = Find(name);
         return entry is null

@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 
 using Microsoft.Extensions.Diagnostics.HealthChecks;
@@ -21,19 +22,19 @@ internal sealed class ResearchLoopHealthCheck(
         HealthCheckContext context,
         CancellationToken cancellationToken = default)
     {
-        Result<IReadOnlyList<ResearchTopic>, Error> topics = await store.ListTopicsAsync(cancellationToken);
+        Result<IReadOnlyList<ResearchTopic>, ResearchStoreError> topics = await store.ListTopicsAsync(cancellationToken);
         if (topics.IsFailure)
         {
             return new HealthCheckResult(context.Registration.FailureStatus, topics.Error.Message);
         }
 
-        Result<IReadOnlySet<string>, Error> inFlight = await store.ListTopicsInFlightAsync(cancellationToken);
+        Result<IReadOnlySet<string>, ResearchStoreError> inFlight = await store.ListTopicsInFlightAsync(cancellationToken);
         if (inFlight.IsFailure)
         {
             return new HealthCheckResult(context.Registration.FailureStatus, inFlight.Error.Message);
         }
 
-        Result<IReadOnlyList<AwaitingBatch>, Error> awaiting = await store.ListAwaitingBatchesAsync(cancellationToken);
+        Result<IReadOnlyList<AwaitingBatch>, ResearchStoreError> awaiting = await store.ListAwaitingBatchesAsync(cancellationToken);
         if (awaiting.IsFailure)
         {
             return new HealthCheckResult(context.Registration.FailureStatus, awaiting.Error.Message);

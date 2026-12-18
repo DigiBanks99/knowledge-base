@@ -1,5 +1,6 @@
 using System.Diagnostics;
 
+using KnowledgeBase.Agent.Files;
 using KnowledgeBase.Agent.Files.Tools;
 using KnowledgeBase.Agent.Notes.Commands;
 using KnowledgeBase.Agent.Wiki.Versioning;
@@ -118,7 +119,7 @@ public sealed class WikiBackupTests : IAsyncDisposable
 
     private async Task CaptureAsync()
     {
-        Result<string, Error> captured = await _wiki.Get<CaptureWikiNoteCommandHandler>()
+        Result<string, CreateFileFailure> captured = await _wiki.Get<CaptureWikiNoteCommandHandler>()
             .Handle(new CaptureWikiNoteCommand(Path.GetFileNameWithoutExtension(NoteName), "Susan asked for clearer trade-offs."), CancellationToken.None);
         captured.IsSuccess.ShouldBeTrue();
     }

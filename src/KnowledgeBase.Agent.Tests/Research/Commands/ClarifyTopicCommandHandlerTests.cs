@@ -39,7 +39,7 @@ public sealed class ClarifyTopicCommandHandlerTests
     [Test]
     public async Task TheAuthorAnswersThePlebsQuestion()
     {
-        Result<ResearchTopic, Error> result = await _handler.Handle(
+        Result<ResearchTopic, ClarifyTopicFailure> result = await _handler.Handle(
             new ClarifyTopicCommand("learning--okf.md", "  The Open Knowledge Foundation's data format.  "),
             CancellationToken.None);
 
@@ -66,12 +66,12 @@ public sealed class ClarifyTopicCommandHandlerTests
     [Test]
     public async Task TheAuthorGivesAnEmptyAnswer()
     {
-        Result<ResearchTopic, Error> result = await _handler.Handle(new ClarifyTopicCommand("learning--okf.md", " "), CancellationToken.None);
+        Result<ResearchTopic, ClarifyTopicFailure> result = await _handler.Handle(new ClarifyTopicCommand("learning--okf.md", " "), CancellationToken.None);
 
         ItShouldBeRefused();
         ItShouldQueueNothing();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("EmptyText");
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("EmptyText");
 
         void ItShouldQueueNothing() => _state.CurationRequests.ShouldBeEmpty();
     }
@@ -81,12 +81,12 @@ public sealed class ClarifyTopicCommandHandlerTests
     {
         _state.Topics[Okf] = _state.Topics[Okf] with { ReviewQuestion = null };
 
-        Result<ResearchTopic, Error> result = await _handler.Handle(new ClarifyTopicCommand("learning--okf.md", "The data format."), CancellationToken.None);
+        Result<ResearchTopic, ClarifyTopicFailure> result = await _handler.Handle(new ClarifyTopicCommand("learning--okf.md", "The data format."), CancellationToken.None);
 
         ItShouldBeRefused();
         ItShouldQueueNothing();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<TopicNotInReviewError>();
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<TopicNotInReviewError>();
 
         void ItShouldQueueNothing() => _state.CurationRequests.ShouldBeEmpty();
     }

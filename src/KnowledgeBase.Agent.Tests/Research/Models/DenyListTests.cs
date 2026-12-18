@@ -116,7 +116,7 @@ public sealed class DenyListTests
     [Test]
     public void TheAuthorAllowsAnAutomaticEntry()
     {
-        Result<DenyList, Error> updated = _denyList.WithManual("jane doe", DenyListState.Allowed);
+        Result<DenyList, DenyListEntryNotFoundError> updated = _denyList.WithManual("jane doe", DenyListState.Allowed);
 
         ItShouldRecordTheDecisionAsTheAuthors();
         ItShouldLeaveTheOtherEntriesAlone();
@@ -130,7 +130,7 @@ public sealed class DenyListTests
     [Test]
     public void TheAuthorDeniesAnEntryTheyAllowed()
     {
-        Result<DenyList, Error> updated = _denyList.WithManual("Contoso", DenyListState.Denied);
+        Result<DenyList, DenyListEntryNotFoundError> updated = _denyList.WithManual("Contoso", DenyListState.Denied);
 
         ItShouldDenyItAsTheAuthorsDecision();
 
@@ -141,7 +141,7 @@ public sealed class DenyListTests
     [Test]
     public void TheAuthorTogglesANameThatIsNotListed()
     {
-        Result<DenyList, Error> updated = _denyList.WithManual("Fabrikam", DenyListState.Allowed);
+        Result<DenyList, DenyListEntryNotFoundError> updated = _denyList.WithManual("Fabrikam", DenyListState.Allowed);
 
         ItShouldBeRefused();
 
@@ -190,7 +190,7 @@ public sealed class DenyListTests
     [Arguments(DenyListState.Denied)]
     public void TheAuthorDecidesAPendingName(DenyListState decision)
     {
-        Result<DenyList, Error> updated = _denyList
+        Result<DenyList, DenyListEntryNotFoundError> updated = _denyList
             .WithAutomatic("Sam Smith", SubjectKind.Person, DenyListState.Pending)
             .WithManual("Sam Smith", decision);
 

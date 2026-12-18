@@ -1,4 +1,5 @@
 using KnowledgeBase.Agent.Research.Commands;
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Triage;
 using KnowledgeBase.Agent.Wiki;
@@ -10,6 +11,9 @@ namespace KnowledgeBase.Agent.Research.Queries;
 /// <summary>The results of a topic's recent searches that the Keeper has judged, for the author to mark.</summary>
 /// <param name="Slug">The topic's slug, as the Topics page lists it.</param>
 public record ListJudgedResultsQuery(string Slug);
+
+/// <summary>What listing a topic's judged results can fail with.</summary>
+internal union ListJudgedResultsFailure(ValidationError, ResearchStoreError);
 
 /// <summary>
 /// One judged result, with the Keeper's probabilities beside the author's mark so the thresholds can be tuned from
@@ -50,11 +54,14 @@ internal sealed class ListJudgedResultsQueryHandler(
     WikiPaths wikiPaths,
     IOptions<ResearchSettings> settings)
 {
-    public async Task<Result<JudgedResults, Error>> Handle(
+    public async Task<Result<JudgedResults, ListJudgedResultsFailure>> Handle(
         ListJudgedResultsQuery request,
         CancellationToken cancellationToken) => await TopicSlugs
         .Resolve(request.Slug, wikiPaths)
-        .Bind(topic => store.ListTopicBatchesAsync(topic, cancellationToken))
+        .MapError(ListJudgedResultsFailure (error) => error)
+        .Bind(topic => store
+            .ListTopicBatchesAsync(topic, cancellationToken)
+            .MapError(ListJudgedResultsFailure (error) => error))
         .Map(batches => new JudgedResults(
             [
                 .. batches.SelectMany(batch => batch.Results

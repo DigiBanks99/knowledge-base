@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using KnowledgeBase.Agent.Facts.Models;
 using KnowledgeBase.Agent.Facts.Tools;
+using KnowledgeBase.Agent.Files;
 using KnowledgeBase.Agent.Files.Tools;
 using KnowledgeBase.Agent.Notes.Commands;
 using KnowledgeBase.Agent.Research;
@@ -621,7 +622,7 @@ public sealed class NotePipelineTests : IAsyncDisposable
 
     private async Task CaptureAsync(string noteName, string content)
     {
-        Result<string, Error> captured = await _wiki.Get<CaptureWikiNoteCommandHandler>()
+        Result<string, CreateFileFailure> captured = await _wiki.Get<CaptureWikiNoteCommandHandler>()
             .Handle(new CaptureWikiNoteCommand(Path.GetFileNameWithoutExtension(noteName), content), CancellationToken.None);
         captured.IsSuccess.ShouldBeTrue();
     }

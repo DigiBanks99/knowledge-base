@@ -81,10 +81,24 @@ the same check.
 - Registration and endpoint mapping use `extension(...)` blocks in `*DependencyInjection.cs` and
   `*Endpoints.cs` per feature, chained fluently (`builder.AddWiki()`, `api.MapNotesEndpoints()`).
 - Use cases are `XxxCommand`/`XxxQuery` records with an `XxxCommandHandler`/`XxxQueryHandler` registered as a
-  singleton. Handlers return `Result<T, Error>` from CSharpFunctionalExtensions and compose with `Bind`, `Map`,
+  singleton. Handlers return `Result<T, TFailure>` from CSharpFunctionalExtensions and compose with `Bind`, `Map`,
   `Ensure`, `Tap` and `TapError`. Do not throw for expected failures.
-- Errors derive from `Error` (`src/KnowledgeBase.Agent/Error.cs`), one sealed class per error, in an `Errors` folder
-  or next to the handler. Endpoints map error types to status codes with a `switch` and return `Results.Problem`.
+- Errors derive from `Error` (`src/KnowledgeBase.Agent/Error.cs`), which is `closed`; one sealed class per error, in
+  an `Errors` folder or next to the handler. A handler's failure type says exactly how it can fail: the error class
+  itself when there is only one, otherwise a union of them named after the use case and declared next to the handler
+  (`internal union ClarifyTopicFailure(ValidationError, TopicNotFoundError, ...);`). A union may hold another
+  union, such as `TopicSearchFailure` inside `ResearchTopicNowFailure`. Never return plain `Error` from a handler an
+  endpoint calls.
+- Endpoints map the failure to a status code with a `switch` that has no default (`_ =>`) arm, one arm per case
+  (nested `switch` for a nested union), and return `Results.Problem`. Adding an error to a handler then fails the
+  build (CS8509) until every endpoint maps it; do not silence that with a default arm.
+- C# applies one implicit conversion at a time, so an error does not become a `Result<T, TFailure>` in one step. Cast
+  to the union (`(ClarifyTopicFailure)new TopicNotFoundError(topic)`) or widen a narrower result with
+  `.MapError(ClarifyTopicFailure (error) => error)`. `failure.Error` and `failure.Message` read the error any union
+  holds. Lower layers return their own precise type (`IResearchStore` fails with `ResearchStoreError`; its updates
+  take a `storeFailed` function so the caller's union carries it).
+- Background work (jobs, watchers, agent tools), whose failures are only logged or reported, may widen to `Error`
+  with `.AsError()`.
 - Minimal API endpoints declare `WithName`, `WithSummary` and `Produces` for OpenAPI; the UI's types are generated
   from it, so every response the UI reads needs a typed `Produces<T>`. A server-sent event stream declares
   `ProducesServerSentEvents<TPayload>(eventTypes...)` (`OpenApi/ServerSentEvents.cs`). Everything under `/api` requires

@@ -39,6 +39,6 @@ internal static class ApproveTopicCuration
                 ValidationError => StatusCodes.Status400BadRequest,
                 TopicNotFoundError => StatusCodes.Status404NotFound,
                 TopicNeedsReviewError or TopicNotCuratedError => StatusCodes.Status409Conflict,
-                _ => StatusCodes.Status500InternalServerError
+                ResearchStoreError => StatusCodes.Status500InternalServerError
             }));
 }

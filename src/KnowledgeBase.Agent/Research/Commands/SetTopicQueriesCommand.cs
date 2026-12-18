@@ -21,7 +21,8 @@ internal sealed class SetTopicQueriesCommandHandler(
         SetTopicQueriesCommand request,
         CancellationToken cancellationToken) => await store
         .ReadDenyListAsync(cancellationToken)
-        .Bind(denyList => TopicQueries.Validate(request.Brief, request.Queries, denyList.Matcher()))
+        .AsError()
+        .Bind(denyList => TopicQueries.Validate(request.Brief, request.Queries, denyList.Matcher()).AsError())
         .Bind(curated => store
             .UpdateTopicAsync(
                 request.Topic,

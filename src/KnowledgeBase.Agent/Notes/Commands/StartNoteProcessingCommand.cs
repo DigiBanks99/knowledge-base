@@ -37,7 +37,7 @@ internal sealed class StartNoteProcessingCommandHandler(
         string noteName = Path.GetFileName(request.NotePath);
 
         Result<string, Error> result = await MoveFileToProcessing(request.NotePath, cancellationToken)
-            .Bind(movedPath => readFileHandler.Handle(new ReadFileRequest(movedPath), cancellationToken))
+            .Bind(movedPath => readFileHandler.Handle(new ReadFileRequest(movedPath), cancellationToken).AsError())
             .Bind(content => ResearchNoteHeader
                 .Parse(content)
                 .Bind(provenance => FindFactsInNote(noteName, content, provenance, cancellationToken)));
@@ -58,14 +58,14 @@ internal sealed class StartNoteProcessingCommandHandler(
         await _slotGate.WaitAsync(cancellationToken);
         try
         {
-            Result<bool, Error> slot = await WaitForProcessingSlot(cancellationToken);
+            Result<bool, ListFilesFailure> slot = await WaitForProcessingSlot(cancellationToken);
             if (slot.IsFailure)
             {
-                return slot.Error;
+                return slot.Error.Error;
             }
 
             string destinationPath = Path.Combine(_wikiConfigurationSettings.ProcessingNotesDirectory, Path.GetFileName(notePath));
-            return await moveFileHandler.Handle(new MoveFileRequest(notePath, destinationPath), cancellationToken);
+            return await moveFileHandler.Handle(new MoveFileRequest(notePath, destinationPath), cancellationToken).AsError();
         }
         finally
         {
@@ -127,14 +127,15 @@ internal sealed class StartNoteProcessingCommandHandler(
 
         await moveFileHandler
             .Handle(new MoveFileRequest(processingPath, Path.Combine(_wikiConfigurationSettings.FailedNotesDirectory, noteName)), CancellationToken.None)
+            .AsError()
             .TapError(logger.ErrorOccurred);
     }
 
-    private async Task<Result<bool, Error>> WaitForProcessingSlot(CancellationToken cancellationToken)
+    private async Task<Result<bool, ListFilesFailure>> WaitForProcessingSlot(CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            Result<Notes.Models.Notes, Error> hasProcessingFile = listNotesHandler
+            Result<Notes.Models.Notes, ListFilesFailure> hasProcessingFile = listNotesHandler
                 .Handle(new ListWikiNotesQuery());
             if (hasProcessingFile.IsFailure)
             {

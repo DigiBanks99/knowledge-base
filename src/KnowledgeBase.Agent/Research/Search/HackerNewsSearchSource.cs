@@ -22,7 +22,7 @@ internal sealed class HackerNewsSearchSource(IHttpClientFactory httpClientFactor
 
     public bool IsConfigured => true;
 
-    public async Task<Result<SearchAnswer, Error>> SearchAsync(
+    public async Task<Result<SearchAnswer, SearchSourceError>> SearchAsync(
         string query,
         DateTimeOffset since,
         CancellationToken cancellationToken)
@@ -32,7 +32,7 @@ internal sealed class HackerNewsSearchSource(IHttpClientFactory httpClientFactor
             "tags=story",
             $"hitsPerPage={Math.Max(0, _settings.ResultsPerQuery)}",
             $"numericFilters={Uri.EscapeDataString($"created_at_i>{since.ToUnixTimeSeconds()}")}");
-        Result<JsonDocument, Error> answer = await SearchHttp.GetJsonAsync(
+        Result<JsonDocument, SearchSourceError> answer = await SearchHttp.GetJsonAsync(
             httpClientFactory.CreateClient(HttpClientName),
             SearchHttp.Route(_settings.HackerNewsEndpoint, $"search_by_date?{parameters}"),
             Name,
@@ -51,20 +51,20 @@ internal sealed class HackerNewsSearchSource(IHttpClientFactory httpClientFactor
         return SearchAnswer.Of([.. hits.EnumerateArray().Select(ToResult).Choose()]);
     }
 
-    public async Task<UnitResult<Error>> ProbeAsync(CancellationToken cancellationToken)
+    public async Task<UnitResult<SearchSourceProbeFailure>> ProbeAsync(CancellationToken cancellationToken)
     {
-        Result<JsonDocument, Error> answer = await SearchHttp.GetJsonAsync(
+        Result<JsonDocument, SearchSourceError> answer = await SearchHttp.GetJsonAsync(
             httpClientFactory.CreateClient(HttpClientName),
             SearchHttp.Route(_settings.HackerNewsEndpoint, "search?tags=story&hitsPerPage=1"),
             Name,
             cancellationToken);
         if (answer.IsFailure)
         {
-            return answer.Error;
+            return (SearchSourceProbeFailure)answer.Error;
         }
 
         answer.Value.Dispose();
-        return UnitResult.Success<Error>();
+        return UnitResult.Success<SearchSourceProbeFailure>();
     }
 
     private Maybe<SearchResult> ToResult(JsonElement hit)

@@ -33,13 +33,12 @@ internal static class ListTopicRuns
         ListTopicRunsQueryHandler handler,
         CancellationToken cancellationToken)
     {
-        Result<TopicRunsPage, Error> runs = await handler.Handle(new ListTopicRunsQuery(slug, page ?? 1), cancellationToken);
+        Result<TopicRunsPage, ValidationError> runs = await handler.Handle(new ListTopicRunsQuery(slug, page ?? 1), cancellationToken);
         return runs.IsSuccess
             ? Results.Ok(runs.Value)
             : Results.Problem(runs.Error.Message, statusCode: runs.Error switch
             {
-                ValidationError => StatusCodes.Status400BadRequest,
-                _ => StatusCodes.Status500InternalServerError
+                ValidationError => StatusCodes.Status400BadRequest
             });
     }
 }

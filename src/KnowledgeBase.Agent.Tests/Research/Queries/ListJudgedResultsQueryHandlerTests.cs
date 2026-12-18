@@ -44,7 +44,7 @@ public sealed class ListJudgedResultsQueryHandlerTests
     [Test]
     public async Task TheAuthorOpensATopicsJudgedResults()
     {
-        Result<JudgedResults, Error> judged = await _handler.Handle(new ListJudgedResultsQuery("projects--atlas"), CancellationToken.None);
+        Result<JudgedResults, ListJudgedResultsFailure> judged = await _handler.Handle(new ListJudgedResultsQuery("projects--atlas"), CancellationToken.None);
 
         ItShouldListOnlyTheTopicsJudgedResultsNewestFirst();
         ItShouldOfferToMarkOnlyTheKeepersVerdicts();

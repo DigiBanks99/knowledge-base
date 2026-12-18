@@ -47,11 +47,11 @@ public sealed class ApproveTopicCurationCommandHandlerTests
     {
         _state.Topics[Atlas] = _state.Topics[Atlas] with { ReviewQuestion = "Which Atlas?" };
 
-        Result<ResearchTopic, Error> result = await _handler.Handle(new ApproveTopicCurationCommand("projects--atlas"), CancellationToken.None);
+        Result<ResearchTopic, ApproveTopicCurationFailure> result = await _handler.Handle(new ApproveTopicCurationCommand("projects--atlas"), CancellationToken.None);
 
         ItShouldBeRefused();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<TopicNeedsReviewError>();
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<TopicNeedsReviewError>();
     }
 
     [Test]
@@ -59,10 +59,10 @@ public sealed class ApproveTopicCurationCommandHandlerTests
     {
         _state.Topics[Atlas] = ResearchTopic.New(Atlas, Discovered);
 
-        Result<ResearchTopic, Error> result = await _handler.Handle(new ApproveTopicCurationCommand("projects--atlas"), CancellationToken.None);
+        Result<ResearchTopic, ApproveTopicCurationFailure> result = await _handler.Handle(new ApproveTopicCurationCommand("projects--atlas"), CancellationToken.None);
 
         ItShouldBeRefused();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<TopicNotCuratedError>();
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<TopicNotCuratedError>();
     }
 }

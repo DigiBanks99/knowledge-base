@@ -37,7 +37,7 @@ public sealed class SetAgentProviderCommandHandlerTests : IDisposable
             .When(overrides => overrides.Set(KnownAgents.Librarian, ModelProvider.OpenAICompatible))
             .Do(_ => _overrides.Overrides.Returns(new Dictionary<string, ModelProvider> { [KnownAgents.Librarian] = ModelProvider.OpenAICompatible }));
 
-        Result<AgentProviderSetting, Error> result = _handler.Handle(new SetAgentProviderCommand("librarian", ModelProvider.OpenAICompatible));
+        Result<AgentProviderSetting, SetAgentProviderFailure> result = _handler.Handle(new SetAgentProviderCommand("librarian", ModelProvider.OpenAICompatible));
 
         ItShouldKeepTheChoice();
         ItShouldReturnTheAgentOnItsNewProvider();
@@ -60,7 +60,7 @@ public sealed class SetAgentProviderCommandHandlerTests : IDisposable
     {
         _overrides.Overrides.Returns(new Dictionary<string, ModelProvider> { [KnownAgents.Librarian] = ModelProvider.OpenAICompatible });
 
-        Result<AgentProviderSetting, Error> result = _handler.Handle(new SetAgentProviderCommand(KnownAgents.Librarian, ModelProvider.Anthropic));
+        Result<AgentProviderSetting, SetAgentProviderFailure> result = _handler.Handle(new SetAgentProviderCommand(KnownAgents.Librarian, ModelProvider.Anthropic));
 
         ItShouldSucceed();
         ItShouldClearTheChoice();
@@ -75,12 +75,12 @@ public sealed class SetAgentProviderCommandHandlerTests : IDisposable
     {
         _configuration[$"{AnthropicOptions.SectionName}:ApiKey"] = null;
 
-        Result<AgentProviderSetting, Error> result = _handler.Handle(new SetAgentProviderCommand(KnownAgents.Editor, ModelProvider.Anthropic));
+        Result<AgentProviderSetting, SetAgentProviderFailure> result = _handler.Handle(new SetAgentProviderCommand(KnownAgents.Editor, ModelProvider.Anthropic));
 
         ItShouldBeRefused();
         ItShouldChangeNothing();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<ProviderUnavailableError>()
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<ProviderUnavailableError>()
             .Message.ShouldContain($"'{AnthropicOptions.SectionName}:ApiKey'");
 
         void ItShouldChangeNothing() => _overrides.DidNotReceiveWithAnyArgs().Set(default!, default);
@@ -89,12 +89,12 @@ public sealed class SetAgentProviderCommandHandlerTests : IDisposable
     [Test]
     public void TheAuthorChoosesAProviderForAnUnknownAgent()
     {
-        Result<AgentProviderSetting, Error> result = _handler.Handle(new SetAgentProviderCommand("Scribe", ModelProvider.Anthropic));
+        Result<AgentProviderSetting, SetAgentProviderFailure> result = _handler.Handle(new SetAgentProviderCommand("Scribe", ModelProvider.Anthropic));
 
         ItShouldBeNotFound();
         ItShouldChangeNothing();
 
-        void ItShouldBeNotFound() => result.Error.ShouldBeOfType<UnknownAgentError>();
+        void ItShouldBeNotFound() => result.Error.Error.ShouldBeOfType<UnknownAgentError>();
 
         void ItShouldChangeNothing() => _overrides.DidNotReceiveWithAnyArgs().Set(default!, default);
     }
@@ -102,10 +102,10 @@ public sealed class SetAgentProviderCommandHandlerTests : IDisposable
     [Test]
     public void TheAuthorChoosesAProviderThatDoesNotExist()
     {
-        Result<AgentProviderSetting, Error> result = _handler.Handle(new SetAgentProviderCommand(KnownAgents.Librarian, (ModelProvider)42));
+        Result<AgentProviderSetting, SetAgentProviderFailure> result = _handler.Handle(new SetAgentProviderCommand(KnownAgents.Librarian, (ModelProvider)42));
 
         ItShouldBeRefused();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("ProviderInvalid");
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("ProviderInvalid");
     }
 }

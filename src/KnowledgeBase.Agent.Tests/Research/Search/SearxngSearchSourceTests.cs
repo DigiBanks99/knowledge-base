@@ -40,7 +40,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
             }
             """);
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas framework", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas framework", Since, CancellationToken.None);
 
         ItShouldAskForJson();
         ItShouldMapEachResultUpToTheConfiguredNumber();
@@ -62,7 +62,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
             { "results": [ { "title": "No link" }, { "url": "https://example.com/untitled" }, { "url": "https://example.com/ok", "title": "Ok" } ] }
             """);
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldSkipThem();
 
@@ -74,7 +74,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
     {
         _handler.Respond = _ => new HttpResponseMessage(HttpStatusCode.Forbidden) { ReasonPhrase = "Forbidden" };
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldFailWithTheStatus();
 
@@ -88,7 +88,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
     {
         _handler.Respond = _ => StubHttpHandler.Json("""{ "answers": [] }""");
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldFailExplainingWhy();
 
@@ -103,7 +103,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
             """);
         await _source.ProbeAsync(CancellationToken.None);
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldFailNamingTheEnginesAndReasons();
 
@@ -119,7 +119,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
             { "results": [ { "url": "https://example.com/ok", "title": "Ok" } ], "unresponsive_engines": [ ["bing", "CAPTCHA"] ] }
             """);
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldKeepWhatAnswered();
         ItShouldRecordTheEngineThatFailed();
@@ -136,7 +136,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
             { "results": [], "unresponsive_engines": [ ["bing", "CAPTCHA"] ] }
             """);
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldCountAsSearched();
 
@@ -152,7 +152,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
         Serve(config: Config(("wikipedia", true)), search: """{ "results": [], "unresponsive_engines": [] }""");
         await _source.ProbeAsync(CancellationToken.None);
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldFail();
 
@@ -164,7 +164,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
     {
         _handler.Respond = _ => StubHttpHandler.Json("""{ "results": [], "unresponsive_engines": [] }""");
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldSucceedWithNothing();
 
@@ -176,8 +176,8 @@ public sealed class SearxngSearchSourceTests : IDisposable
     {
         _handler.Respond = _ => throw new HttpRequestException("Connection refused");
 
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
-        UnitResult<Error> probe = await _source.ProbeAsync(CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        UnitResult<SearchSourceProbeFailure> probe = await _source.ProbeAsync(CancellationToken.None);
 
         ItShouldFailTheSearch();
         ItShouldFailTheProbe();
@@ -192,7 +192,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
     {
         Serve(config: Config(("bing", true), ("duckduckgo", true), ("github", true), ("wikipedia", false)));
 
-        UnitResult<Error> probe = await _source.ProbeAsync(CancellationToken.None);
+        UnitResult<SearchSourceProbeFailure> probe = await _source.ProbeAsync(CancellationToken.None);
 
         ItShouldAskItsHealthThenItsConfig();
         ItShouldSucceed();
@@ -208,11 +208,11 @@ public sealed class SearxngSearchSourceTests : IDisposable
     {
         Serve(config: Config(("bing", true), ("duckduckgo", true)));
 
-        UnitResult<Error> probe = await _source.ProbeAsync(CancellationToken.None);
+        UnitResult<SearchSourceProbeFailure> probe = await _source.ProbeAsync(CancellationToken.None);
 
         ItShouldAskWhetherItsKeyIsSet();
 
-        void ItShouldAskWhetherItsKeyIsSet() => probe.Error.ShouldBeOfType<SearchEnginesDegradedError>()
+        void ItShouldAskWhetherItsKeyIsSet() => probe.Error.Error.ShouldBeOfType<SearchEnginesDegradedError>()
             .Message.ShouldBe("github is not loaded; is its API key set?");
     }
 
@@ -221,13 +221,13 @@ public sealed class SearxngSearchSourceTests : IDisposable
     {
         Serve(config: """{ "instance_name": "knowledge-base" }""", search: """{ "results": [], "unresponsive_engines": [] }""");
 
-        UnitResult<Error> probe = await _source.ProbeAsync(CancellationToken.None);
-        Result<SearchAnswer, Error> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
+        UnitResult<SearchSourceProbeFailure> probe = await _source.ProbeAsync(CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldFailTheProbeExplainingWhy();
         ItShouldNotTakeEveryEngineForMissing();
 
-        void ItShouldFailTheProbeExplainingWhy() => probe.Error.ShouldBeOfType<SearchSourceError>().Message.ShouldContain("no `engines` array");
+        void ItShouldFailTheProbeExplainingWhy() => probe.Error.Error.ShouldBeOfType<SearchSourceError>().Message.ShouldContain("no `engines` array");
 
         void ItShouldNotTakeEveryEngineForMissing() => results.IsSuccess.ShouldBeTrue();
     }
@@ -237,7 +237,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
     {
         Serve(config: Config(("bing", true), ("duckduckgo", false), ("github", true)));
 
-        UnitResult<Error> probe = await _source.ProbeAsync(CancellationToken.None);
+        UnitResult<SearchSourceProbeFailure> probe = await _source.ProbeAsync(CancellationToken.None);
 
         ItShouldNameIt();
 
@@ -252,7 +252,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
             search: """{ "results": [ { "url": "https://example.com/ok", "title": "Ok" } ], "unresponsive_engines": [ ["bing", "access denied"] ] }""");
         await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
-        UnitResult<Error> probe = await _source.ProbeAsync(CancellationToken.None);
+        UnitResult<SearchSourceProbeFailure> probe = await _source.ProbeAsync(CancellationToken.None);
 
         ItShouldShowTheFailure();
 
@@ -266,13 +266,13 @@ public sealed class SearxngSearchSourceTests : IDisposable
             config: Config(("bing", true), ("duckduckgo", true), ("github", true)),
             search: """{ "results": [], "unresponsive_engines": [ ["bing", "CAPTCHA"] ] }""");
         await _source.SearchAsync("atlas", Since, CancellationToken.None);
-        UnitResult<Error> whileFailing = await _source.ProbeAsync(CancellationToken.None);
+        UnitResult<SearchSourceProbeFailure> whileFailing = await _source.ProbeAsync(CancellationToken.None);
         Serve(
             config: Config(("bing", true), ("duckduckgo", true), ("github", true)),
             search: """{ "results": [], "unresponsive_engines": [] }""");
         await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
-        UnitResult<Error> afterwards = await _source.ProbeAsync(CancellationToken.None);
+        UnitResult<SearchSourceProbeFailure> afterwards = await _source.ProbeAsync(CancellationToken.None);
 
         ItShouldRememberTheFailure();
         ItShouldForgetItOnceTheEngineAnswers();
@@ -290,7 +290,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
             search: """{ "results": [], "unresponsive_engines": [ ["bing", "timeout"] ] }""");
         await _source.SearchAsync("atlas", Since, CancellationToken.None);
 
-        UnitResult<Error> probe = await _source.ProbeAsync(CancellationToken.None);
+        UnitResult<SearchSourceProbeFailure> probe = await _source.ProbeAsync(CancellationToken.None);
 
         ItShouldSaySoAndNameEachProblem();
 
@@ -319,7 +319,7 @@ public sealed class SearxngSearchSourceTests : IDisposable
     {
         SearxngSearchSource source = new(StubHttpHandler.FactoryFor(_handler), Options.Create(new ResearchSettings()));
 
-        Result<SearchAnswer, Error> results = await source.SearchAsync("atlas", Since, CancellationToken.None);
+        Result<SearchAnswer, SearchSourceError> results = await source.SearchAsync("atlas", Since, CancellationToken.None);
 
         ItShouldSayItIsNotConfigured();
         ItShouldNotCallAnything();

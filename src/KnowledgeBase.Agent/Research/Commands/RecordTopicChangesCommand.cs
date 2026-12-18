@@ -145,6 +145,7 @@ internal sealed class RecordTopicChangesCommandHandler(
         return await store
             .RequestCurationAsync(new CurationRequest(topic, changedPaths, timeProvider.GetUtcNow()), cancellationToken)
             .Map(_ => wasKnown ? TopicOutcome.CurationRequested : TopicOutcome.Created)
+            .AsError()
             .Tap(outcome =>
             {
                 if (outcome == TopicOutcome.Created)

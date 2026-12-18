@@ -29,7 +29,7 @@ public sealed class CreateFileHandlerTests : IDisposable
             read[Path.GetFileName(path)] = await File.ReadAllTextAsync(path));
         watcher.Start();
 
-        Result<string, Error>[] created = await Task.WhenAll(Enumerable.Range(1, FileCount).Select(index =>
+        Result<string, CreateFileFailure>[] created = await Task.WhenAll(Enumerable.Range(1, FileCount).Select(index =>
             _handler.Handle(new CreateFileRequest(_directory.File($"note-{index}"), content, MediaTypeNames.Text.Markdown), CancellationToken.None)));
         bool allRead = await Eventually.Until(() => read.Count == FileCount);
 

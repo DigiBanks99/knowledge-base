@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using KnowledgeBase.Agent.Research.Commands;
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Queries;
 using KnowledgeBase.Agent.Research.Tools;
@@ -102,8 +103,8 @@ public sealed class CurationTests : IAsyncDisposable
 
         Result<CurationCycle, Error> asked = await _wiki.Get<CurateTopicsCommandHandler>().Handle(new CurateTopicsCommand(), CancellationToken.None);
         TopicSummary needingReview = await TopicAsync();
-        Result<SearchCycle, Error> searchedWhileAsking = await _wiki.Get<SearchTopicsCommandHandler>().Handle(new SearchTopicsCommand(), CancellationToken.None);
-        Result<ResearchTopic, Error> clarified = await _wiki.Get<ClarifyTopicCommandHandler>()
+        Result<SearchCycle, ResearchStoreError> searchedWhileAsking = await _wiki.Get<SearchTopicsCommandHandler>().Handle(new SearchTopicsCommand(), CancellationToken.None);
+        Result<ResearchTopic, ClarifyTopicFailure> clarified = await _wiki.Get<ClarifyTopicCommandHandler>()
             .Handle(new ClarifyTopicCommand("learning--okf.md", "The Open Knowledge Format for agent knowledge bases."), CancellationToken.None);
         TopicSummary awaitingCuration = await TopicAsync();
         Result<CurationCycle, Error> answered = await _wiki.Get<CurateTopicsCommandHandler>().Handle(new CurateTopicsCommand(), CancellationToken.None);

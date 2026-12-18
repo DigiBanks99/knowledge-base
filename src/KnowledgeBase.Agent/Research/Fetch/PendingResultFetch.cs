@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Search;
 
@@ -43,7 +44,7 @@ internal sealed class PendingResultFetch(
         }
     });
 
-    public async Task<Result<TopicFetchOutcome, Error>> FetchAsync(string topic, CancellationToken cancellationToken)
+    public async Task<Result<TopicFetchOutcome, ResearchStoreError>> FetchAsync(string topic, CancellationToken cancellationToken)
     {
         if (!_fetching.TryAdd(topic, 0))
         {
@@ -52,13 +53,13 @@ internal sealed class PendingResultFetch(
 
         try
         {
-            Result<Maybe<ResearchBatch>, Error> batch = await store.ReadPendingBatchAsync(topic, cancellationToken);
+            Result<Maybe<ResearchBatch>, ResearchStoreError> batch = await store.ReadPendingBatchAsync(topic, cancellationToken);
             if (batch.IsFailure)
             {
                 return batch.Error;
             }
 
-            Result<BlockedDomains, Error> blockedDomains = await store.ReadBlockedDomainsAsync(cancellationToken);
+            Result<BlockedDomains, ResearchStoreError> blockedDomains = await store.ReadBlockedDomainsAsync(cancellationToken);
             if (blockedDomains.IsFailure)
             {
                 return blockedDomains.Error;
@@ -72,7 +73,7 @@ internal sealed class PendingResultFetch(
             foreach (string url in waiting)
             {
                 FetchedPage page = await FetchPageAsync(topic, url, blockedDomains.Value, cancellationToken);
-                Result<Maybe<ResearchBatch>, Error> written = await store.UpdatePendingBatchAsync(
+                Result<Maybe<ResearchBatch>, ResearchStoreError> written = await store.UpdatePendingBatchAsync(
                     topic,
                     current => current with
                     {

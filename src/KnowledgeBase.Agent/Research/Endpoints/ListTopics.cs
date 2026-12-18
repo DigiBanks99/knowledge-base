@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Queries;
 
@@ -29,5 +30,8 @@ internal static class ListTopics
         .Handle(new ListTopicsQuery(), cancellationToken)
         .Match(
             Results.Ok,
-            error => Results.Problem(error.Message, statusCode: StatusCodes.Status500InternalServerError));
+            error => Results.Problem(error.Message, statusCode: error switch
+            {
+                ResearchStoreError => StatusCodes.Status500InternalServerError
+            }));
 }

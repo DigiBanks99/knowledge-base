@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Queries;
 
@@ -30,13 +31,13 @@ internal static class GetTopicResults
         GetTopicResultsQueryHandler handler,
         CancellationToken cancellationToken)
     {
-        Result<Maybe<ResearchBatch>, Error> batch = await handler.Handle(new GetTopicResultsQuery(slug), cancellationToken);
+        Result<Maybe<ResearchBatch>, GetTopicResultsFailure> batch = await handler.Handle(new GetTopicResultsQuery(slug), cancellationToken);
         if (batch.IsFailure)
         {
             return Results.Problem(batch.Error.Message, statusCode: batch.Error switch
             {
                 ValidationError => StatusCodes.Status400BadRequest,
-                _ => StatusCodes.Status500InternalServerError
+                ResearchStoreError => StatusCodes.Status500InternalServerError
             });
         }
 

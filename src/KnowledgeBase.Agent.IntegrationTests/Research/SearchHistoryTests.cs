@@ -79,7 +79,7 @@ public sealed class SearchHistoryTests : IAsyncDisposable
 
     private async Task<TopicRunsPage> HistoryAsync()
     {
-        Result<TopicRunsPage, Error> page = await _wiki.Get<ListTopicRunsQueryHandler>()
+        Result<TopicRunsPage, ValidationError> page = await _wiki.Get<ListTopicRunsQueryHandler>()
             .Handle(new ListTopicRunsQuery(Slug, 1), CancellationToken.None);
         return page.Value;
     }

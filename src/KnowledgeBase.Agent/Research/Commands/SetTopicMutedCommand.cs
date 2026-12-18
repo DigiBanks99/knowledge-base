@@ -8,21 +8,26 @@ namespace KnowledgeBase.Agent.Research.Commands;
 /// <param name="Slug">The topic's slug, as the Topics page lists it.</param>
 public record SetTopicMutedCommand(string Slug, bool Muted);
 
+/// <summary>What muting or unmuting a topic can fail with.</summary>
+internal union SetTopicMutedFailure(ValidationError, TopicNotFoundError, ResearchStoreError);
+
 internal sealed class SetTopicMutedCommandHandler(
     ILogger<SetTopicMutedCommandHandler> logger,
     IResearchStore store,
     WikiPaths wikiPaths)
 {
-    public async Task<Result<ResearchTopic, Error>> Handle(
+    public async Task<Result<ResearchTopic, SetTopicMutedFailure>> Handle(
         SetTopicMutedCommand request,
         CancellationToken cancellationToken) => await TopicSlugs
         .Resolve(request.Slug, wikiPaths)
+        .MapError(SetTopicMutedFailure (error) => error)
         .Bind(topic => store
-            .UpdateTopicAsync(
+            .UpdateTopicAsync<SetTopicMutedFailure>(
                 topic,
                 current => current.HasValue
                     ? Maybe.From(current.Value with { Muted = request.Muted })
-                    : new TopicNotFoundError(topic),
+                    : (SetTopicMutedFailure)new TopicNotFoundError(topic),
+                error => error,
                 cancellationToken)
             .Map(updated => updated.Value))
         .Tap(topic => logger.TopicMuteSet(topic.Path, topic.Muted));

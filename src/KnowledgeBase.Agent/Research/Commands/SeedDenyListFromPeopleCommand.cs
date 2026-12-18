@@ -48,6 +48,7 @@ internal sealed class SeedDenyListFromPeopleCommandHandler(
     private Result<string[], Error> ListPeopleFolders() => listFilesHandler
         .Handle(new ListFilesRequest(wikiPaths.Resolve(PeopleSection), IncludeDirectories: true))
         .Map(paths => paths.Where(Directory.Exists).Select(Path.GetFileName).OfType<string>().ToArray())
+        .AsError()
         .OnFailureCompensate(error => error is DirectoryNotFoundError
             ? Result.Success<string[], Error>([])
             : error);

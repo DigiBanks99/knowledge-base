@@ -12,16 +12,16 @@ internal sealed class SetAgentProviderCommandHandler(
     IAgentProviderOverrides overrides,
     IConfiguration configuration)
 {
-    public Result<AgentProviderSetting, Error> Handle(SetAgentProviderCommand request) => Result
-        .Success<string?, Error>(KnownAgents.All.FirstOrDefault(agent => string.Equals(agent, request.Agent, StringComparison.OrdinalIgnoreCase)))
-        .Ensure(agent => agent is not null, new UnknownAgentError(request.Agent))
+    public Result<AgentProviderSetting, SetAgentProviderFailure> Handle(SetAgentProviderCommand request) => Result
+        .Success<string?, SetAgentProviderFailure>(KnownAgents.All.FirstOrDefault(agent => string.Equals(agent, request.Agent, StringComparison.OrdinalIgnoreCase)))
+        .Ensure(agent => agent is not null, (SetAgentProviderFailure)new UnknownAgentError(request.Agent))
         .Map(agent => agent!)
         .Ensure(
             _ => Enum.IsDefined(request.Provider),
-            new ValidationError("ProviderInvalid", $"'{request.Provider}' is not a model provider."))
+            (SetAgentProviderFailure)new ValidationError("ProviderInvalid", $"'{request.Provider}' is not a model provider."))
         .Bind(agent => AgentProviders.Problem(configuration, request.Provider) is { } problem
-            ? Result.Failure<string, Error>(new ProviderUnavailableError(agent, request.Provider, problem))
-            : Result.Success<string, Error>(agent))
+            ? Result.Failure<string, SetAgentProviderFailure>(new ProviderUnavailableError(agent, request.Provider, problem))
+            : Result.Success<string, SetAgentProviderFailure>(agent))
         // Choosing the default clears the choice, so a later change to the deployment's default applies again.
         .Tap(agent => overrides.Set(
             agent,
@@ -29,3 +29,6 @@ internal sealed class SetAgentProviderCommandHandler(
         .Tap(agent => logger.AgentProviderSet(agent, request.Provider))
         .Map(agent => ListAgentProvidersQueryHandler.Describe(overrides, configuration, agent));
 }
+
+/// <summary>Why a provider could not be chosen for an agent.</summary>
+internal union SetAgentProviderFailure(ValidationError, UnknownAgentError, ProviderUnavailableError);

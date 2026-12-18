@@ -18,7 +18,7 @@ public enum SearchStart
 internal sealed record SourceCall(
     string Query,
     string Source,
-    Result<SearchAnswer, Error> Answer,
+    Result<SearchAnswer, SearchSourceError> Answer,
     DateTimeOffset AnsweredAt);
 
 /// <summary>
