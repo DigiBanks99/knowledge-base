@@ -131,14 +131,14 @@ internal sealed class ConversationService(
                     if (!string.IsNullOrEmpty(text))
                     {
                         answer.Append(text);
-                        yield return new SseItem<ConversationStreamEvent>(new ConversationStreamEvent(Text: text), "delta");
+                        yield return new SseItem<ConversationStreamEvent>(new ConversationStreamEvent(Text: text), ConversationStreamEvent.DeltaType);
                     }
                 }
             }
 
             if (error is not null)
             {
-                yield return new SseItem<ConversationStreamEvent>(new ConversationStreamEvent(Error: error), "error");
+                yield return new SseItem<ConversationStreamEvent>(new ConversationStreamEvent(Error: error), ConversationStreamEvent.ErrorType);
                 yield break;
             }
 
@@ -155,7 +155,7 @@ internal sealed class ConversationService(
                 new StoredConversation(conversation, sessionStateAfter),
                 cancellationToken);
 
-            yield return new SseItem<ConversationStreamEvent>(new ConversationStreamEvent(Message: answerMessage), "done");
+            yield return new SseItem<ConversationStreamEvent>(new ConversationStreamEvent(Message: answerMessage), ConversationStreamEvent.DoneType);
         }
         finally
         {

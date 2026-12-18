@@ -20,6 +20,19 @@
     <PackageReference Include="ReverseMarkdown" />
     <PackageReference Include="Scalar.AspNetCore" />
     <PackageReference Include="SmartReader" />
+    <PackageReference Include="Microsoft.Extensions.ApiDescription.Server" PrivateAssets="all" />
+  </ItemGroup>
+
+  <!-- Every build writes the OpenAPI document to openapi.json, which is committed: the UI's types are generated from
+       it (pnpm run generate:api) and CI fails when either differs from what a fresh build produces (#127). -->
+  <PropertyGroup>
+    <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)</OpenApiDocumentsDirectory>
+    <OpenApiGenerateDocumentsOptions>--file-name openapi</OpenApiGenerateDocumentsOptions>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Remove="openapi.json" />
+    <None Include="openapi.json" />
   </ItemGroup>
 
   <!-- Transitive through Microsoft.IdentityModel; referenced directly to lift it past GHSA-jhxf-6qff-p2jg (#135).

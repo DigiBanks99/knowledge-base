@@ -90,6 +90,12 @@
         "resolved": "10.0.16",
         "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
       },
+      "Microsoft.Extensions.ApiDescription.Server": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "l5v0D3yguQYvE/6m6Y92PE8BlQIrXeL1iG1gIMWtTOySzNf3s67twnbecf6RYfnE8et5rT8Eppk1nPRecyLrEg=="
+      },
       "Microsoft.Extensions.Http.Resilience": {
         "type": "Direct",
         "requested": "[11.0.1, )",

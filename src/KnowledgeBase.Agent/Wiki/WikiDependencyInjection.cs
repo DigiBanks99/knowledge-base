@@ -7,6 +7,7 @@ using KnowledgeBase.Agent.Files;
 using KnowledgeBase.Agent.Health;
 using KnowledgeBase.Agent.Notes;
 using KnowledgeBase.Agent.Notes.Watchers;
+using KnowledgeBase.Agent.OpenApi;
 using KnowledgeBase.Agent.Research;
 using KnowledgeBase.Agent.Research.Commands;
 using KnowledgeBase.Agent.Review;
@@ -65,9 +66,34 @@ internal static class WikiDependencyInjection
     {
         /// <summary>
         /// Prepares the directory structure, starts the pipeline watchers and maps the API. Returns the API route group
-        /// so callers can apply cross-cutting policies such as authorization.
+        /// so callers can apply cross-cutting policies such as authorization. While the build generates the OpenAPI
+        /// document only the API is mapped.
         /// </summary>
         public RouteGroupBuilder UseWiki()
+        {
+            if (!OpenApiDocumentGeneration.IsActive)
+            {
+                app.StartPipeline();
+            }
+
+            app.MapHealthEndpoints();
+
+            RouteGroupBuilder api = app.MapGroup("api");
+            api
+                .MapConversationEndpoints()
+                .MapEventEndpoints()
+                .MapLogsEndpoints()
+                .MapNotesEndpoints()
+                .MapResearchEndpoints()
+                .MapReviewEndpoints()
+                .MapRunEndpoints()
+                .MapStatusEndpoints()
+                .MapWikiEndpoints();
+
+            return api;
+        }
+
+        private void StartPipeline()
         {
             app.Services
                 .GetRequiredService<InitializeWikiStructureCommandHandler>()
@@ -119,22 +145,6 @@ internal static class WikiDependencyInjection
             app.Services
                 .GetRequiredService<OpenFindingsWatcher>()
                 .Register();
-
-            app.MapHealthEndpoints();
-
-            RouteGroupBuilder api = app.MapGroup("api");
-            api
-                .MapConversationEndpoints()
-                .MapEventEndpoints()
-                .MapLogsEndpoints()
-                .MapNotesEndpoints()
-                .MapResearchEndpoints()
-                .MapReviewEndpoints()
-                .MapRunEndpoints()
-                .MapStatusEndpoints()
-                .MapWikiEndpoints();
-
-            return api;
         }
     }
 }

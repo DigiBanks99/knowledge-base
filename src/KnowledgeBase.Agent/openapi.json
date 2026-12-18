@@ -1,0 +1,3192 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "KnowledgeBase.Agent | v1",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/conversations": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "List conversations",
+        "operationId": "ListConversations",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Start a conversation",
+        "operationId": "CreateConversation",
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/conversations/{id}": {
+      "get": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Get a conversation",
+        "operationId": "GetConversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Conversation"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Delete a conversation",
+        "operationId": "DeleteConversation",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/conversations/{id}/messages": {
+      "post": {
+        "tags": [
+          "conversations"
+        ],
+        "summary": "Ask the Librarian a question",
+        "description": "Streams the answer as server-sent events: 'delta' events with text, then a 'done' event with the full message, or an 'error' event.",
+        "operationId": "AskQuestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskQuestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "required": [
+                    "event",
+                    "data"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "event": {
+                      "$ref": "#/components/schemas/AskQuestionEventType"
+                    },
+                    "data": {
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/ConversationStreamEvent"
+                      },
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/events": {
+      "get": {
+        "tags": [
+          "events"
+        ],
+        "summary": "Stream changes",
+        "description": "A server-sent event stream that names each area of the knowledge base as it changes.",
+        "operationId": "StreamChanges",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "required": [
+                    "event",
+                    "data"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "event": {
+                      "$ref": "#/components/schemas/StreamChangesEventType"
+                    },
+                    "data": {
+                      "contentMediaType": "application/json",
+                      "contentSchema": {
+                        "$ref": "#/components/schemas/ChangeEvent"
+                      },
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/logs": {
+      "get": {
+        "tags": [
+          "logs"
+        ],
+        "summary": "List recent log entries",
+        "description": "Returns the most recent log entries, newest first. The API keeps the latest few thousand in memory; the logs directory keeps the last five days.",
+        "operationId": "ListLogs",
+        "parameters": [
+          {
+            "name": "level",
+            "in": "query",
+            "description": "The lowest level to return, e.g. Warning. Defaults to Trace, which returns everything kept.",
+            "schema": {
+              "$ref": "#/components/schemas/LogLevel"
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "description": "Only entries from this part of the app, e.g. Research, Review or Runs.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Only entries whose message, category, exception or logged values (such as a topic or run id) contain this text, ignoring case.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The maximum number of entries to return.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/LogEntry"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/status": {
+      "get": {
+        "tags": [
+          "status"
+        ],
+        "summary": "Get the status",
+        "description": "Returns whether each piece of background machinery, such as the model server, is healthy.",
+        "operationId": "GetStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusReport"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "The signed-in user",
+        "operationId": "GetCurrentUser",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CurrentUser"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes": {
+      "post": {
+        "tags": [
+          "wiki",
+          "notes"
+        ],
+        "summary": "Capture Note",
+        "description": "Capture a note and store it in the file system.",
+        "operationId": "CaptureNote",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptureNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureNoteRequestRecorded"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "wiki",
+          "notes"
+        ],
+        "summary": "List notes",
+        "description": "Returns every captured note and where it is in the pipeline, newest first.",
+        "operationId": "ListNotes",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NoteSummary"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notes/{name}": {
+      "get": {
+        "tags": [
+          "wiki",
+          "notes"
+        ],
+        "summary": "Get a note",
+        "operationId": "GetNote",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteDetail"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/notes/{name}/retry": {
+      "post": {
+        "tags": [
+          "wiki",
+          "notes"
+        ],
+        "summary": "Retry a failed note",
+        "description": "Moves a failed note back to new notes, so it is processed again.",
+        "operationId": "RetryNote",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Accepted"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          }
+        }
+      }
+    },
+    "/api/research/deny-list": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "summary": "List the deny-list",
+        "description": "Returns every name kept out of search queries, with its kind, who decided it and whether it is denied or allowed.",
+        "operationId": "ListDenyList",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DenyListEntry"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Deny or allow a name ahead of classification",
+        "description": "Adds a name to the deny-list as denied or allowed, or sets an existing entry's kind and state. The decision is the author's from then on: classification never changes it again.",
+        "operationId": "AddDenyListEntry",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddDenyListEntryCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DenyListEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/deny-list/state": {
+      "put": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Deny or allow a name",
+        "description": "Sets whether a deny-list entry is kept out of search queries. The decision is the author's from then on: classification never changes it again.",
+        "operationId": "SetDenyListEntryState",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDenyListEntryStateCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DenyListEntry"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "summary": "List the research topics",
+        "description": "Returns every topic derived from the wiki, with its state, brief, queries and whether the author muted it.",
+        "operationId": "ListTopics",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TopicSummary"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/muted": {
+      "put": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Mute or unmute a topic",
+        "description": "Stops or resumes research for a topic without moving it in the wiki. The slug is the topic's path with '/' replaced by '--', as the topic list returns it.",
+        "operationId": "SetTopicMuted",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetTopicMutedBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/research": {
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Research a topic now",
+        "description": "Searches the topic's queries now, whether or not it is due, and keeps the new results for triage. Refused for a muted topic, one waiting for the author to answer the Pleb's question, one the Pleb has not curated yet and one whose last results are still waiting.",
+        "operationId": "ResearchTopicNow",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicSearchOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          },
+          "502": {
+            "description": "Bad Gateway"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/clarify": {
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Answer the Pleb's question about a topic",
+        "description": "Stores the answer as guidance for every later curation of the topic and queues a curation ahead of those page changes requested. The topic stays unsearched until the Pleb sets new queries. Refused for a topic without an open question.",
+        "operationId": "ClarifyTopic",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClarifyTopicBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/reject": {
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Reject a topic's curation",
+        "description": "Marks the topic's brief and queries invalid. The rejected curation and the optional reason are stored as guidance for every later curation, and a curation is queued ahead of those page changes requested. Refused for a topic with no queries yet.",
+        "operationId": "RejectTopicCuration",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectTopicCurationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/approve": {
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Approve a topic's curation",
+        "description": "Records that the author approves the topic's brief and queries, until they next change. Refused for a topic with no queries or with an open question.",
+        "operationId": "ApproveTopicCuration",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/recurate": {
+      "post": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Curate a topic again",
+        "description": "Queues a curation of the topic by the Pleb, ahead of those page changes requested, without a verdict on the current one. Unpins a topic whose brief and queries the author edited.",
+        "operationId": "RecurateTopic",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/curation": {
+      "put": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Set a topic's brief and queries",
+        "description": "Sets the topic's brief and search queries by hand, checked against the deny-list as the Pleb's are. The topic is pinned: page changes no longer request curation for it until it is recurated.",
+        "operationId": "EditTopicCuration",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EditTopicCurationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchTopic"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/results": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Get a topic's pending results",
+        "description": "Returns the results of the topic's last search that are waiting to be triaged, with the query that found each. Not found when none are waiting.",
+        "operationId": "GetTopicResults",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchBatch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/judged": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "summary": "List a topic's judged results",
+        "description": "Returns the results of the topic's recent searches that the Keeper has judged, newest search first, with its probabilities, the author's mark and the thresholds the probabilities are held to.",
+        "operationId": "ListJudgedResults",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgedResults"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/results/mark": {
+      "put": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Mark a judged result",
+        "description": "Records the author's judgement of a result the Keeper judged, Useful or Noise, or clears it with a null mark. Marks only feed the Keeper's agreement figures: the verdict and what became of the result stay as they are.",
+        "operationId": "MarkResult",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkResultBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/quality": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "summary": "Get the research quality",
+        "description": "Returns, over the recent window, how often the Keeper's verdicts agree with the author's marks and how often the ThreadWeaver filed something from the research notes, labelled with the Keeper's model. A measure, not a health signal.",
+        "operationId": "GetResearchQuality",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchQuality"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/research/topics/{slug}/runs": {
+      "get": {
+        "tags": [
+          "research"
+        ],
+        "summary": "List a topic's runs",
+        "description": "Returns one page of the agent runs recorded for the topic, 10 at a time, newest first, and whether older runs exist.",
+        "operationId": "ListTopicRuns",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "The page, counted from 1 for the newest runs.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicRunsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/review": {
+      "get": {
+        "tags": [
+          "wiki",
+          "review"
+        ],
+        "summary": "List wiki findings",
+        "description": "Returns the wiki findings in the given state, or every finding when no state is given.",
+        "operationId": "ListFindings",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "description": "Filter the findings by state. If not specified, all findings will be returned.",
+            "schema": {
+              "$ref": "#/components/schemas/FindingState"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewFinding"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "wiki",
+          "review"
+        ],
+        "summary": "Request a review of the wiki",
+        "description": "Queues a new review request for the wiki",
+        "operationId": "RequestReview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestReviewWikiCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewRequestRecorded"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    },
+    "/api/review/reports": {
+      "get": {
+        "tags": [
+          "wiki",
+          "review"
+        ],
+        "summary": "List review reports",
+        "description": "Returns the summary of every completed review, newest first.",
+        "operationId": "ListReports",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReviewReport"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "List agent runs",
+        "description": "Returns the most recent agent runs, newest first.",
+        "operationId": "ListRuns",
+        "parameters": [
+          {
+            "name": "agent",
+            "in": "query",
+            "description": "Only runs of this agent, e.g. FactFinder.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "triggerKind",
+            "in": "query",
+            "description": "Only runs started by this kind of trigger.",
+            "schema": {
+              "$ref": "#/components/schemas/AgentRunTriggerKind"
+            }
+          },
+          {
+            "name": "trigger",
+            "in": "query",
+            "description": "Only runs started for this file, e.g. a note name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "topic",
+            "in": "query",
+            "description": "Only runs for this research topic, by its wiki path, e.g. projects/garden.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The maximum number of runs to return.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentRun"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/runs/{id}": {
+      "get": {
+        "tags": [
+          "runs"
+        ],
+        "summary": "Get an agent run",
+        "operationId": "GetRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRun"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/wiki/tree": {
+      "get": {
+        "tags": [
+          "wiki"
+        ],
+        "summary": "Get the wiki tree",
+        "description": "Returns every folder and page in the wiki, folders first, each sorted by name.",
+        "operationId": "GetWikiTree",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WikiNode"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/wiki/page": {
+      "get": {
+        "tags": [
+          "wiki"
+        ],
+        "summary": "Get a wiki page",
+        "operationId": "GetWikiPage",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "description": "The page path relative to the wiki root, e.g. people/index.md.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WikiPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/agents/providers": {
+      "get": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "List the agents' providers",
+        "description": "Returns each agent's provider, the deployment's default and the providers it can switch to, with the model each runs.",
+        "operationId": "ListAgentProviders",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentProviderSetting"
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Switch an agent's provider",
+        "description": "Puts an agent on a provider from its next request, and keeps the choice across restarts. Choosing the deployment's default clears the choice.",
+        "operationId": "SetAgentProvider",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAgentProviderCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProviderSetting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AddDenyListEntryCommand": {
+        "required": [
+          "name",
+          "kind",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The person's or organisation's name."
+          },
+          "kind": {
+            "description": "`Person`, `PublicFigure` or `Organisation`.",
+            "$ref": "#/components/schemas/SubjectKind"
+          },
+          "state": {
+            "description": "`Denied` or `Allowed`.",
+            "$ref": "#/components/schemas/DenyListState"
+          }
+        }
+      },
+      "AgentProviderSetting": {
+        "required": [
+          "agent",
+          "provider",
+          "defaultProvider",
+          "choices"
+        ],
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ModelProvider"
+          },
+          "defaultProvider": {
+            "$ref": "#/components/schemas/ModelProvider"
+          },
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProviderChoice"
+            }
+          }
+        }
+      },
+      "AgentRun": {
+        "required": [
+          "id",
+          "agent",
+          "trigger",
+          "status",
+          "startedAt",
+          "completedAt",
+          "summary",
+          "error",
+          "toolCalls"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "agent": {
+            "type": "string"
+          },
+          "trigger": {
+            "$ref": "#/components/schemas/AgentRunTrigger"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AgentRunStatus"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "completedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "toolCalls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentToolCall"
+            }
+          },
+          "origin": {
+            "$ref": "#/components/schemas/FactOrigin"
+          },
+          "topic": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceNote": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AgentRunStatus": {
+        "enum": [
+          "Running",
+          "Succeeded",
+          "Failed"
+        ]
+      },
+      "AgentRunTrigger": {
+        "required": [
+          "kind",
+          "reference"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AgentRunTriggerKind"
+          },
+          "reference": {
+            "type": "string"
+          }
+        }
+      },
+      "AgentRunTriggerKind": {
+        "enum": [
+          "Note",
+          "Facts",
+          "Curation",
+          "Triage",
+          "ReviewRequest",
+          "Findings",
+          "Search"
+        ]
+      },
+      "AgentToolCall": {
+        "required": [
+          "tool",
+          "target",
+          "at",
+          "succeeded",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "tool": {
+            "type": "string"
+          },
+          "target": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "succeeded": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "AskQuestionEventType": {
+        "enum": [
+          "delta",
+          "done",
+          "error"
+        ],
+        "type": "string"
+      },
+      "AskQuestionRequest": {
+        "required": [
+          "text"
+        ],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "AuthorGuidance": {
+        "required": [
+          "kind",
+          "text",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/GuidanceKind"
+          },
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "question": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rejectedBrief": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "rejectedQueries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "BatchResult": {
+        "required": [
+          "query",
+          "url",
+          "result"
+        ],
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "result": {
+            "$ref": "#/components/schemas/SearchResult"
+          },
+          "page": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FetchedPage"
+              }
+            ]
+          },
+          "verdict": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Verdict"
+              }
+            ]
+          },
+          "attempts": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "summaryAttempts": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "mark": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ResultMark"
+              }
+            ]
+          },
+          "needsSummary": {
+            "type": "boolean"
+          },
+          "triaged": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CaptureNoteRequest": {
+        "required": [
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string"
+          }
+        }
+      },
+      "CaptureNoteRequestRecorded": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangeEvent": {
+        "required": [
+          "area",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "area": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ClarifyTopicBody": {
+        "required": [
+          "answer"
+        ],
+        "type": "object",
+        "properties": {
+          "answer": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "Conversation": {
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "updatedAt",
+          "messages"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "messages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConversationMessage"
+            }
+          }
+        }
+      },
+      "ConversationMessage": {
+        "required": [
+          "role",
+          "text",
+          "at"
+        ],
+        "type": "object",
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/ConversationRole"
+          },
+          "text": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ConversationRole": {
+        "enum": [
+          "User",
+          "Assistant"
+        ]
+      },
+      "ConversationStreamEvent": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ConversationMessage"
+              }
+            ]
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ConversationSummary": {
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CurrentUser": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "DenyListEntry": {
+        "required": [
+          "name",
+          "kind",
+          "source",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SubjectKind"
+          },
+          "source": {
+            "$ref": "#/components/schemas/DenyListSource"
+          },
+          "state": {
+            "$ref": "#/components/schemas/DenyListState"
+          }
+        }
+      },
+      "DenyListSource": {
+        "enum": [
+          "Auto",
+          "Manual"
+        ]
+      },
+      "DenyListState": {
+        "enum": [
+          "Denied",
+          "Allowed",
+          "Pending"
+        ]
+      },
+      "EditTopicCurationBody": {
+        "required": [
+          "brief",
+          "queries"
+        ],
+        "type": "object",
+        "properties": {
+          "brief": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "queries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "FactOrigin": {
+        "enum": [
+          "Author",
+          "Research"
+        ],
+        "default": "Author"
+      },
+      "FetchedPage": {
+        "required": [
+          "fetchedAt",
+          "markdown",
+          "truncated",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "fetchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "markdown": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "FindingState": {
+        "enum": [
+          "Open",
+          "Closed"
+        ]
+      },
+      "GuidanceKind": {
+        "enum": [
+          "Clarification",
+          "Rejection"
+        ]
+      },
+      "IngestionOutcome": {
+        "enum": [
+          "Waiting",
+          "Positive",
+          "Empty",
+          "Failed",
+          null
+        ]
+      },
+      "JudgedResult": {
+        "required": [
+          "searchedAt",
+          "query",
+          "url",
+          "title",
+          "source",
+          "kept",
+          "reason",
+          "failure",
+          "useful",
+          "injection",
+          "kind",
+          "judgedAt",
+          "mark",
+          "markable"
+        ],
+        "type": "object",
+        "properties": {
+          "searchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "query": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "kept": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "failure": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "useful": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "injection": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "judgedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "mark": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ResultMark"
+              }
+            ]
+          },
+          "markable": {
+            "type": "boolean"
+          }
+        }
+      },
+      "JudgedResults": {
+        "required": [
+          "results",
+          "keepThreshold",
+          "injectionThreshold",
+          "retentionDays",
+          "agreementWindowDays"
+        ],
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JudgedResult"
+            }
+          },
+          "keepThreshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "injectionThreshold": {
+            "type": "number",
+            "format": "double"
+          },
+          "retentionDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agreementWindowDays": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "LogEntry": {
+        "required": [
+          "sequence",
+          "at",
+          "level",
+          "area",
+          "category",
+          "message",
+          "properties",
+          "exception"
+        ],
+        "type": "object",
+        "properties": {
+          "sequence": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "level": {
+            "$ref": "#/components/schemas/LogLevel"
+          },
+          "area": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "properties": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "exception": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "LogLevel": {
+        "enum": [
+          "Trace",
+          "Debug",
+          "Information",
+          "Warning",
+          "Error",
+          "Critical",
+          "None"
+        ]
+      },
+      "MarkResultBody": {
+        "required": [
+          "searchedAt",
+          "url",
+          "mark"
+        ],
+        "type": "object",
+        "properties": {
+          "searchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string"
+          },
+          "mark": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ResultMark"
+              }
+            ]
+          }
+        }
+      },
+      "ModelProvider": {
+        "enum": [
+          "Anthropic",
+          "OpenAICompatible"
+        ]
+      },
+      "NoteDetail": {
+        "required": [
+          "summary",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/NoteSummary"
+          },
+          "content": {
+            "type": "string"
+          }
+        }
+      },
+      "NoteState": {
+        "enum": [
+          "New",
+          "Processing",
+          "Processed",
+          "Failed"
+        ]
+      },
+      "NoteSummary": {
+        "required": [
+          "name",
+          "state",
+          "capturedAt",
+          "updatedAt",
+          "preview"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/NoteState"
+          },
+          "capturedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "preview": {
+            "type": "string"
+          }
+        }
+      },
+      "PriorityLevel": {
+        "enum": [
+          "Low",
+          "Medium",
+          "High"
+        ]
+      },
+      "ProviderChoice": {
+        "required": [
+          "provider",
+          "model",
+          "unavailable"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/ModelProvider"
+          },
+          "model": {
+            "type": "string"
+          },
+          "unavailable": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RejectTopicCurationBody": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "RequestReviewWikiCommand": {
+        "required": [
+          "reviewDate"
+        ],
+        "type": "object",
+        "properties": {
+          "reviewDate": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ResearchBatch": {
+        "required": [
+          "topic",
+          "searchedAt",
+          "results"
+        ],
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "searchedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BatchResult"
+            }
+          },
+          "searchRunId": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outcome": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/IngestionOutcome"
+              }
+            ]
+          },
+          "resolvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ResearchQuality": {
+        "required": [
+          "keeperModel",
+          "windowDays",
+          "marked",
+          "agreed",
+          "noiseKept",
+          "usefulDiscarded",
+          "notesFiled",
+          "notesEmpty",
+          "notesFailed"
+        ],
+        "type": "object",
+        "properties": {
+          "keeperModel": {
+            "type": "string"
+          },
+          "windowDays": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "marked": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "agreed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "noiseKept": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "usefulDiscarded": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notesFiled": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notesEmpty": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "notesFailed": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ResearchTopic": {
+        "required": [
+          "path",
+          "brief",
+          "queries",
+          "muted",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "brief": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastCuratedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastSearchedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "interval": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "seenUrls": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "additionalProperties": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "lastPositiveAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "consecutiveFailures": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "reviewQuestion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "guidance": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AuthorGuidance"
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "default": false
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "reviewRequestedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isFailing": {
+            "type": "boolean"
+          },
+          "needsReview": {
+            "type": "boolean"
+          },
+          "reviewAnswered": {
+            "type": "boolean"
+          },
+          "curationRejected": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ResultMark": {
+        "enum": [
+          "Useful",
+          "Noise",
+          null
+        ]
+      },
+      "ReviewFinding": {
+        "required": [
+          "id",
+          "reviewDate",
+          "pagePath",
+          "finding",
+          "recommendation",
+          "priority"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reviewDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "pagePath": {
+            "type": "string"
+          },
+          "finding": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/PriorityLevel"
+          },
+          "resolution": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resolvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ReviewReport": {
+        "required": [
+          "id",
+          "reviewDate",
+          "summary",
+          "findingIds"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "reviewDate": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "findingIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ReviewRequestRecorded": {
+        "required": [
+          "filePath"
+        ],
+        "type": "object",
+        "properties": {
+          "filePath": {
+            "type": "string"
+          }
+        }
+      },
+      "SearchResult": {
+        "required": [
+          "url",
+          "title",
+          "snippet",
+          "source",
+          "publishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "snippet": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "source": {
+            "type": "string"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "SetAgentProviderCommand": {
+        "required": [
+          "agent",
+          "provider"
+        ],
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ModelProvider"
+          }
+        }
+      },
+      "SetDenyListEntryStateCommand": {
+        "required": [
+          "name",
+          "state"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The entry's name, as the deny-list spells it (case and word separators do not matter)."
+          },
+          "state": {
+            "$ref": "#/components/schemas/DenyListState"
+          }
+        }
+      },
+      "SetTopicMutedBody": {
+        "required": [
+          "muted"
+        ],
+        "type": "object",
+        "properties": {
+          "muted": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StatusReport": {
+        "required": [
+          "signals",
+          "isDegraded",
+          "checkedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "signals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusSignal"
+            }
+          },
+          "isDegraded": {
+            "type": "boolean"
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StatusSignal": {
+        "required": [
+          "name",
+          "state",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/StatusSignalState"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "StatusSignalState": {
+        "enum": [
+          "Healthy",
+          "Degraded",
+          "Unhealthy"
+        ]
+      },
+      "StreamChangesEventType": {
+        "enum": [
+          "ping",
+          "change"
+        ],
+        "type": "string"
+      },
+      "SubjectKind": {
+        "enum": [
+          "Person",
+          "PublicFigure",
+          "Organisation",
+          "Other"
+        ]
+      },
+      "TopicRunsPage": {
+        "required": [
+          "runs",
+          "page",
+          "hasOlder"
+        ],
+        "type": "object",
+        "properties": {
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentRun"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasOlder": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TopicSearchOutcome": {
+        "required": [
+          "topic",
+          "found",
+          "kept"
+        ],
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string"
+          },
+          "found": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "kept": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "TopicState": {
+        "enum": [
+          "Idle",
+          "AwaitingCuration",
+          "CurationFailed",
+          "Muted",
+          "NeedsReview",
+          "Triaging",
+          "Failing"
+        ]
+      },
+      "TopicSummary": {
+        "required": [
+          "path",
+          "slug",
+          "state",
+          "brief",
+          "queries",
+          "muted",
+          "lastCuratedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/TopicState"
+          },
+          "brief": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "lastCuratedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "lastSearchedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "nextSearchAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "pendingResults": {
+            "type": "integer",
+            "format": "int32",
+            "default": 0
+          },
+          "interval": {
+            "pattern": "^-?(\\d+\\.)?\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,7})?$",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastPositiveAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "reviewQuestion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "guidance": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/AuthorGuidance"
+            }
+          },
+          "pinned": {
+            "type": "boolean",
+            "default": false
+          },
+          "approvedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "Verdict": {
+        "required": [
+          "kept",
+          "summary",
+          "quotes",
+          "reason",
+          "judgedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "kept": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "quotes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "reason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "judgedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "failure": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "useful": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "injection": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "kind": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kindProbability": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "summaryFailure": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "WikiNode": {
+        "required": [
+          "name",
+          "path",
+          "type",
+          "updatedAt",
+          "children"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/WikiNodeType"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WikiNode"
+            }
+          }
+        }
+      },
+      "WikiNodeType": {
+        "enum": [
+          "Directory",
+          "Page"
+        ]
+      },
+      "WikiPage": {
+        "required": [
+          "path",
+          "content",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "agents"
+    },
+    {
+      "name": "auth"
+    },
+    {
+      "name": "conversations"
+    },
+    {
+      "name": "events"
+    },
+    {
+      "name": "logs"
+    },
+    {
+      "name": "notes"
+    },
+    {
+      "name": "research"
+    },
+    {
+      "name": "review"
+    },
+    {
+      "name": "runs"
+    },
+    {
+      "name": "status"
+    },
+    {
+      "name": "wiki"
+    }
+  ]
+}
