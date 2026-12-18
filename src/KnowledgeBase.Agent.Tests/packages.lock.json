@@ -149,11 +149,6 @@
           "Microsoft.Net.Http.Headers": "11.0.0"
         }
       },
-      "Microsoft.Bcl.Cryptography": {
-        "type": "Transitive",
-        "resolved": "10.0.2",
-        "contentHash": "LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw=="
-      },
       "Microsoft.Extensions.AI": {
         "type": "Transitive",
         "resolved": "10.7.0",
@@ -711,6 +706,7 @@
           "Microsoft.AspNetCore.Authentication.JwtBearer": "[11.0.0, )",
           "Microsoft.AspNetCore.Authentication.OpenIdConnect": "[11.0.0, )",
           "Microsoft.AspNetCore.OpenApi": "[11.0.0, )",
+          "Microsoft.Bcl.Cryptography": "[10.0.16, )",
           "Microsoft.Extensions.Http.Resilience": "[11.0.1, )",
           "Microsoft.Extensions.ServiceDiscovery": "[11.0.1, )",
           "Microsoft.OpenApi": "[3.11.1, )",
@@ -814,6 +810,12 @@
           "Microsoft.Extensions.Hosting": "11.0.0",
           "Microsoft.OpenApi": "[3.11.0, 4.0.0)"
         }
+      },
+      "Microsoft.Bcl.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[10.0.16, )",
+        "resolved": "10.0.16",
+        "contentHash": "RwBTKBhOWE9vu8iX9RQPoEooRSaBwGdQMK+fRRjzan21cmjstnitC5d31xmxzdtXnpxXSFVhw1GZFOIo7NTHkA=="
       },
       "Microsoft.Extensions.Http.Resilience": {
         "type": "CentralTransitive",
