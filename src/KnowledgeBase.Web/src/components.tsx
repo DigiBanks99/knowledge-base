@@ -20,11 +20,11 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import type { AgentName, AgentRun } from './api'
+import type { AgentRun } from './api'
 import { formatDate, formatDuration, resolveWikiPath } from './format'
 
 /** Each agent's icon, so a run, a setting or an answer can be told apart at a glance. */
-const agentIcons: Record<AgentName, LucideIcon> = {
+const agentIcons: Record<string, LucideIcon> = {
   FactFinder: ScanSearch,
   ThreadWeaver: Waypoints,
   Reviewer: ClipboardCheck,
@@ -35,7 +35,7 @@ const agentIcons: Record<AgentName, LucideIcon> = {
 }
 
 export function AgentIcon({ agent }: { agent: string }) {
-  const Icon = agentIcons[agent as AgentName] ?? Bot
+  const Icon = agentIcons[agent] ?? Bot
   return (
     <span className="agent-icon" aria-hidden>
       <Icon />

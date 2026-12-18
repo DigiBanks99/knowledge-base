@@ -1,13 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Cloud, Cpu, Settings2 } from 'lucide-react'
-import { api, type AgentName, type AgentProviderSetting, type ModelProvider } from '../api'
+import { api, type AgentProviderSetting, type ModelProvider } from '../api'
 import { AgentIcon, Badge, ErrorMessage, Loading, PageHeader, SectionTitle } from '../components'
 
 export function SettingsPage() {
   const queryClient = useQueryClient()
   const providers = useQuery({ queryKey: ['agent-providers'], queryFn: api.agentProviders })
   const setProvider = useMutation({
-    mutationFn: ({ agent, provider }: { agent: AgentName; provider: ModelProvider }) =>
+    mutationFn: ({ agent, provider }: { agent: string; provider: ModelProvider }) =>
       api.setAgentProvider(agent, provider),
     onSuccess: () =>
       Promise.all([

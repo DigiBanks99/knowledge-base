@@ -242,7 +242,7 @@ export function TopicCard({ topic, linked = false }: { topic: TopicSummary; link
         />
       )}
       {review.isError && <ErrorMessage error={review.error} />}
-      {topic.guidance.length > 0 && <Guidance guidance={topic.guidance} />}
+      {topic.guidance && topic.guidance.length > 0 && <Guidance guidance={topic.guidance} />}
       {topic.pendingResults > 0 && <PendingResults slug={topic.slug} count={topic.pendingResults} />}
     </li>
   )
@@ -400,7 +400,7 @@ function PendingResults({ slug, count }: { slug: string; count: number }) {
                 {result.publishedAt ? ` · ${formatDate(result.publishedAt)}` : ''} · for <code>{query}</code>
               </div>
               {result.snippet && <p className="small">{result.snippet}</p>}
-              <FetchedContent page={page} />
+              <FetchedContent page={page ?? null} />
             </li>
           ))}
         </ul>
