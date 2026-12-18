@@ -62,6 +62,7 @@ internal sealed class ReviewTools(
         ListFindingsQuery listFindingsQuery = new(FindingState.Open);
         Result<IReadOnlyCollection<ReviewFinding>, Error> result = await listFindingsQueryHandler
             .Handle(listFindingsQuery, cancellationToken)
+            .AsError()
             .TapError(logger.ErrorOccurred);
         return result.IsFailure
             ? throw new InvalidOperationException("Failed to list review findings.")
@@ -79,7 +80,8 @@ internal sealed class ReviewTools(
         CancellationToken cancellationToken)
     {
         Result<IReadOnlyCollection<ReviewFinding>, Error> openFindings = await listFindingsQueryHandler
-            .Handle(new ListFindingsQuery(FindingState.Open), cancellationToken);
+            .Handle(new ListFindingsQuery(FindingState.Open), cancellationToken)
+            .AsError();
         if (openFindings.IsFailure)
         {
             logger.ErrorOccurred(openFindings.Error);
@@ -102,6 +104,7 @@ internal sealed class ReviewTools(
             await WriteJson(Path.Combine(_settings.ReviewClosedFindingsDirectory, $"{finding.Id}.json"), closedFinding, cancellationToken);
             await deleteFileHandler
                 .Handle(new DeleteFileRequest(Path.Combine(_settings.ReviewOpenFindingsDirectory, $"{finding.Id}.json")))
+                .AsError()
                 .TapError(logger.ErrorOccurred);
             resolved.Add(finding.Id);
         }
@@ -123,6 +126,7 @@ internal sealed class ReviewTools(
             MediaTypeNames.Application.Json);
         Result<string, Error> result = await createFileHandler
             .Handle(createFileRequest, cancellationToken)
+            .AsError()
             .TapError(logger.ErrorOccurred);
         if (result.IsFailure)
         {

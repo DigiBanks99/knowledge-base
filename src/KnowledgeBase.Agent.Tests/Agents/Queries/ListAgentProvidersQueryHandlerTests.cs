@@ -26,7 +26,7 @@ public sealed class ListAgentProvidersQueryHandlerTests : IDisposable
     [Test]
     public void TheSettingsPageOpens()
     {
-        IReadOnlyList<AgentProviderSetting> settings = _handler.Handle(new ListAgentProvidersQuery()).Value;
+        IReadOnlyList<AgentProviderSetting> settings = _handler.Handle(new ListAgentProvidersQuery());
         AgentProviderSetting pleb = settings.Single(setting => setting.Agent == KnownAgents.Pleb);
 
         ItShouldListEveryAgent();

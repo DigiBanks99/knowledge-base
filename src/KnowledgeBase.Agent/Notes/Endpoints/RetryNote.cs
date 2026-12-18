@@ -1,4 +1,5 @@
 using KnowledgeBase.Agent.Files;
+using KnowledgeBase.Agent.Files.Errors;
 using KnowledgeBase.Agent.Notes.Queries;
 using KnowledgeBase.Agent.Wiki;
 
@@ -46,6 +47,9 @@ internal static class RetryNote
             .Handle(new MoveFileRequest(filePath, Path.Combine(settings.Value.NewNotesDirectory, name)), cancellationToken)
             .Match(
                 _ => Results.Accepted(),
-                error => Results.Problem(error.Message, statusCode: StatusCodes.Status500InternalServerError));
+                error => Results.Problem(error.Message, statusCode: error switch
+                {
+                    FileNotFoundError or FileMoveError => StatusCodes.Status500InternalServerError
+                }));
     }
 }

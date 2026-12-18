@@ -20,7 +20,7 @@ internal sealed class ListTopicRunsQueryHandler(IAgentRunStore runStore, WikiPat
     /// The topic need not still exist, so the runs of a topic that has since been pruned stay readable. One run more
     /// than a page is read to tell whether an older page exists without counting them all.
     /// </summary>
-    public async Task<Result<TopicRunsPage, Error>> Handle(ListTopicRunsQuery request, CancellationToken cancellationToken)
+    public async Task<Result<TopicRunsPage, ValidationError>> Handle(ListTopicRunsQuery request, CancellationToken cancellationToken)
     {
         // The upper bound keeps the offset from overflowing into a negative number, which would serve the first page.
         int page = Math.Clamp(request.Page, 1, int.MaxValue / PageSize);

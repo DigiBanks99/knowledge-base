@@ -14,7 +14,7 @@ public record CreateDirectoryRequest(DirectoryInfo DirectoryInfo)
 
 internal sealed class CreateDirectoryHandler(ILogger<CreateDirectoryHandler> logger)
 {
-    public Result<string, Error> Handle(CreateDirectoryRequest request)
+    public Result<string, DirectoryCreateError> Handle(CreateDirectoryRequest request)
     {
         if (request.DirectoryInfo.Exists)
         {

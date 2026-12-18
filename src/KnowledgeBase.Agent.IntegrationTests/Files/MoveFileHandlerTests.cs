@@ -21,7 +21,7 @@ public sealed class MoveFileHandlerTests : IDisposable
 
         // Another program, such as a virus scanner, looking at the file as it is claimed. Windows refuses the move
         // while it has the file open; Linux allows it.
-        Result<string, Error> moved;
+        Result<string, MoveFileFailure> moved;
         Task released;
         using (FileStream scanner = new(source, FileMode.Open, FileAccess.Read, FileShare.None))
         {
@@ -48,7 +48,7 @@ public sealed class MoveFileHandlerTests : IDisposable
         string destination = _directory.File("b.md");
         await File.WriteAllTextAsync(source, "A");
 
-        Result<string, Error> moved;
+        Result<string, MoveFileFailure> moved;
         using (new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             moved = await _handler.Handle(new MoveFileRequest(source, destination), CancellationToken.None);
@@ -61,7 +61,7 @@ public sealed class MoveFileHandlerTests : IDisposable
             // Linux locks are advisory, so there the move goes ahead.
             if (OperatingSystem.IsWindows())
             {
-                moved.Error.ShouldBeOfType<FileMoveError>();
+                moved.Error.Error.ShouldBeOfType<FileMoveError>();
                 File.Exists(source).ShouldBeTrue();
             }
         }

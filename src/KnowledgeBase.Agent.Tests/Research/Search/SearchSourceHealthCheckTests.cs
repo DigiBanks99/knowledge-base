@@ -25,7 +25,7 @@ public sealed class SearchSourceHealthCheckTests : IDisposable
     {
         _source.Name.Returns("Hacker News");
         _source.IsConfigured.Returns(true);
-        _source.ProbeAsync(Arg.Any<CancellationToken>()).Returns(UnitResult.Success<Error>());
+        _source.ProbeAsync(Arg.Any<CancellationToken>()).Returns(UnitResult.Success<SearchSourceProbeFailure>());
         _timeProvider.GetUtcNow().Returns(Now);
         _check = new SearchSourceHealthCheck<ISearchSource>(_source, _timeProvider);
     }
@@ -46,7 +46,7 @@ public sealed class SearchSourceHealthCheckTests : IDisposable
     public async Task TheSourceIsUnreachable()
     {
         _source.ProbeAsync(Arg.Any<CancellationToken>())
-            .Returns(UnitResult.Failure<Error>(new SearchSourceError("Hacker News", "connection refused")));
+            .Returns(UnitResult.Failure<SearchSourceProbeFailure>(new SearchSourceError("Hacker News", "connection refused")));
 
         HealthCheckResult result = await _check.CheckHealthAsync(_context);
 

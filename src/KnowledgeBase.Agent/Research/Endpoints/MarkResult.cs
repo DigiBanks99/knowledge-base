@@ -43,6 +43,6 @@ internal static class MarkResult
             {
                 ValidationError => StatusCodes.Status400BadRequest,
                 ResultNotFoundError => StatusCodes.Status404NotFound,
-                _ => StatusCodes.Status500InternalServerError
+                ResearchStoreError => StatusCodes.Status500InternalServerError
             }));
 }

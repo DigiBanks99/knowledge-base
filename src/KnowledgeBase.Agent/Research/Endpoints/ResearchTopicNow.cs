@@ -38,9 +38,12 @@ internal static class ResearchTopicNow
             error => Results.Problem(error.Message, statusCode: error switch
             {
                 ValidationError => StatusCodes.Status400BadRequest,
-                TopicNotFoundError => StatusCodes.Status404NotFound,
-                TopicMutedError or TopicNeedsReviewError or TopicNotCuratedError or BatchInFlightError or TopicBeingSearchedError => StatusCodes.Status409Conflict,
-                SearchSourceError or AggregateError => StatusCodes.Status502BadGateway,
-                _ => StatusCodes.Status500InternalServerError
+                TopicSearchFailure search => search switch
+                {
+                    TopicNotFoundError => StatusCodes.Status404NotFound,
+                    TopicMutedError or TopicNeedsReviewError or TopicNotCuratedError or BatchInFlightError or TopicBeingSearchedError => StatusCodes.Status409Conflict,
+                    SearchSourceError or AggregateError => StatusCodes.Status502BadGateway,
+                    ResearchStoreError => StatusCodes.Status500InternalServerError
+                }
             }));
 }

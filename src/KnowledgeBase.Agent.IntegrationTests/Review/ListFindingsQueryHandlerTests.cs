@@ -29,7 +29,7 @@ public sealed class ListFindingsQueryHandlerTests : IAsyncDisposable
         ReviewWikiResult review = await _wiki.Get<ReviewTools>().WriteFindings("Mostly tidy.", Findings, CancellationToken.None);
         _wiki.Write(_wiki.Settings.ReviewOpenFindingsDirectory, "review-edited-by-hand-001.json", "{ \"id\": \"review-edi");
 
-        Result<IReadOnlyCollection<ReviewFinding>, Error> open = await List(FindingState.Open);
+        Result<IReadOnlyCollection<ReviewFinding>, ListFindingsFailure> open = await List(FindingState.Open);
 
         ItShouldStillListTheOpenFindings();
         ItShouldSkipTheCorruptFinding();
@@ -50,9 +50,9 @@ public sealed class ListFindingsQueryHandlerTests : IAsyncDisposable
         string openId = review.FindingIds.Last();
         await tools.ResolveFindings([new FindingResolution(resolvedId, "Added the link.")], CancellationToken.None);
 
-        Result<IReadOnlyCollection<ReviewFinding>, Error> all = await List(state: null);
-        Result<IReadOnlyCollection<ReviewFinding>, Error> open = await List(FindingState.Open);
-        Result<IReadOnlyCollection<ReviewFinding>, Error> closed = await List(FindingState.Closed);
+        Result<IReadOnlyCollection<ReviewFinding>, ListFindingsFailure> all = await List(state: null);
+        Result<IReadOnlyCollection<ReviewFinding>, ListFindingsFailure> open = await List(FindingState.Open);
+        Result<IReadOnlyCollection<ReviewFinding>, ListFindingsFailure> closed = await List(FindingState.Closed);
 
         ItShouldListOpenAndClosedFindings();
         ItShouldStillFilterByState();
@@ -103,13 +103,13 @@ public sealed class ListFindingsQueryHandlerTests : IAsyncDisposable
     {
         await _wiki.InitialiseAsync();
 
-        Result<IReadOnlyCollection<ReviewFinding>, Error> listed = await List((FindingState)42);
+        Result<IReadOnlyCollection<ReviewFinding>, ListFindingsFailure> listed = await List((FindingState)42);
 
         ItShouldRejectTheState();
 
-        void ItShouldRejectTheState() => listed.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("UnknownFindingState");
+        void ItShouldRejectTheState() => listed.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("UnknownFindingState");
     }
 
-    private Task<Result<IReadOnlyCollection<ReviewFinding>, Error>> List(FindingState? state) =>
+    private Task<Result<IReadOnlyCollection<ReviewFinding>, ListFindingsFailure>> List(FindingState? state) =>
         _handler.Handle(new ListFindingsQuery(state), CancellationToken.None);
 }

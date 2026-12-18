@@ -23,12 +23,12 @@ public sealed class CreateFileHandlerTests
     {
         CreateFileRequest request = new(Path.Combine("people", "susan"), "# Susan", "text/html");
 
-        Result<string, Error> result = await _handler.Handle(request, CancellationToken.None);
+        Result<string, CreateFileFailure> result = await _handler.Handle(request, CancellationToken.None);
 
         ItShouldRejectTheRequest();
         ItShouldNameTheSupportedTypes();
 
-        void ItShouldRejectTheRequest() => result.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("MimeTypeUnsupported");
+        void ItShouldRejectTheRequest() => result.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("MimeTypeUnsupported");
 
         void ItShouldNameTheSupportedTypes() => result.Error.Message.ShouldBe(
             "The MIME type 'text/html' is not supported. Use one of: text/plain, text/markdown, text/log, application/json.");
@@ -40,10 +40,10 @@ public sealed class CreateFileHandlerTests
     [Arguments("people/susan", "# Susan", "", "MimeTypeRequired")]
     public async Task AnIncompleteFileIsCreated(string name, string content, string mimeType, string expectedCode)
     {
-        Result<string, Error> result = await _handler.Handle(new CreateFileRequest(name, content, mimeType), CancellationToken.None);
+        Result<string, CreateFileFailure> result = await _handler.Handle(new CreateFileRequest(name, content, mimeType), CancellationToken.None);
 
         ItShouldRejectTheRequest();
 
-        void ItShouldRejectTheRequest() => result.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe(expectedCode);
+        void ItShouldRejectTheRequest() => result.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe(expectedCode);
     }
 }

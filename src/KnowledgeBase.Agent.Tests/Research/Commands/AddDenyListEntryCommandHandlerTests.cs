@@ -1,6 +1,7 @@
 using KnowledgeBase.Agent.Facts.Models;
 using KnowledgeBase.Agent.Research;
 using KnowledgeBase.Agent.Research.Commands;
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 
 using Microsoft.Extensions.Logging.Abstractions;
@@ -23,7 +24,7 @@ public sealed class AddDenyListEntryCommandHandlerTests
     [Test]
     public async Task TheAuthorAllowsAPublicFigureNoNoteNamedYet()
     {
-        Result<DenyListEntry, Error> result = await _handler.Handle(
+        Result<DenyListEntry, AddDenyListEntryFailure> result = await _handler.Handle(
             new AddDenyListEntryCommand("  Martin   Fowler ", SubjectKind.PublicFigure, DenyListState.Allowed),
             CancellationToken.None);
 
@@ -39,7 +40,7 @@ public sealed class AddDenyListEntryCommandHandlerTests
     [Test]
     public async Task TheAuthorAddsANameAlreadyListed()
     {
-        Result<DenyListEntry, Error> result = await _handler.Handle(
+        Result<DenyListEntry, AddDenyListEntryFailure> result = await _handler.Handle(
             new AddDenyListEntryCommand("jane-doe", SubjectKind.PublicFigure, DenyListState.Allowed),
             CancellationToken.None);
 
@@ -56,14 +57,14 @@ public sealed class AddDenyListEntryCommandHandlerTests
     [Arguments("Sam", SubjectKind.Person, DenyListState.Pending, "DenyListStateInvalid")]
     public async Task TheAuthorAddsSomethingThatCannotBeListed(string name, SubjectKind kind, DenyListState state, string code)
     {
-        Result<DenyListEntry, Error> result = await _handler.Handle(new AddDenyListEntryCommand(name, kind, state), CancellationToken.None);
+        Result<DenyListEntry, AddDenyListEntryFailure> result = await _handler.Handle(new AddDenyListEntryCommand(name, kind, state), CancellationToken.None);
 
         ItShouldBeRefused();
         await ItShouldChangeNothing();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe(code);
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe(code);
 
         async Task ItShouldChangeNothing() => await _store.DidNotReceive()
-            .UpdateDenyListAsync(Arg.Any<Func<DenyList, Result<DenyList, Error>>>(), Arg.Any<CancellationToken>());
+            .UpdateDenyListAsync(Arg.Any<Func<DenyList, Result<DenyList, AddDenyListEntryFailure>>>(), Arg.Any<Func<ResearchStoreError, AddDenyListEntryFailure>>(), Arg.Any<CancellationToken>());
     }
 }

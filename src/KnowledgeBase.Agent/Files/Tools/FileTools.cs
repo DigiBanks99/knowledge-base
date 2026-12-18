@@ -30,6 +30,7 @@ internal sealed class FileTools(
         Result<string, Error> result = createDirectoryHandler
             .Handle(CreateDirectoryRequest.Create(directoryPath))
             .Map(wikiPaths.ToRelative)
+            .AsError()
             .TapError(logger.ErrorOccurred);
         return result.Match(
             success => success,
@@ -51,6 +52,7 @@ internal sealed class FileTools(
         Result<string, Error> result = await createFileHandler
             .Handle(new CreateFileRequest(filePath, content, mimeType), cancellationToken)
             .Map(wikiPaths.ToRelative)
+            .AsError()
             .TapError(logger.ErrorOccurred);
         return result.Match(
             success => success,
@@ -78,6 +80,7 @@ internal sealed class FileTools(
 
         Result<bool, Error> result = deleteDirectoryHandler
             .Handle(new DeleteDirectoryRequest(directoryPath))
+            .AsError()
             .TapError(logger.ErrorOccurred);
         return result.Match(
             success => success,
@@ -93,6 +96,7 @@ internal sealed class FileTools(
         EnsureAllowed(nameof(DeleteFile), filePath);
         Result<bool, Error> result = await deleteFileHandler
             .Handle(new DeleteFileRequest(filePath))
+            .AsError()
             .TapError(logger.ErrorOccurred);
         return result.Match(
             success => success,
@@ -118,6 +122,7 @@ internal sealed class FileTools(
                 .Where(path => !wikiPaths.IsRepositoryPath(path))
                 .Select(wikiPaths.ToRelative)
                 .Where(path => !RunToolPolicy.Hides(origin, path)))
+            .AsError()
             .TapError(logger.ErrorOccurred);
         return result.Match(
             success => success,
@@ -138,6 +143,7 @@ internal sealed class FileTools(
         Result<string, Error> result = await moveFileHandler
             .Handle(new MoveFileRequest(sourcePath, destinationPath), cancellationToken)
             .Map(wikiPaths.ToRelative)
+            .AsError()
             .TapError(logger.ErrorOccurred);
         return result.Match(
             success => success,
@@ -159,6 +165,7 @@ internal sealed class FileTools(
         Result<string, Error> result = await patchFileHandler
             .Handle(new PatchFileRequest(fullPath, originalContent, patchedContent), cancellationToken)
             .Map(wikiPaths.ToRelative)
+            .AsError()
             .TapError(logger.ErrorOccurred);
         return result.Match(
             success => success,
@@ -175,6 +182,7 @@ internal sealed class FileTools(
         EnsureAllowed(nameof(ReadFile), fullPath);
         Result<string, Error> result = await readFileHandler
             .Handle(new ReadFileRequest(fullPath), cancellationToken)
+            .AsError()
             .TapError(logger.ErrorOccurred);
         return result.Match(
             success => success,

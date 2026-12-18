@@ -45,6 +45,6 @@ internal static class ClarifyTopic
                 ValidationError => StatusCodes.Status400BadRequest,
                 TopicNotFoundError => StatusCodes.Status404NotFound,
                 TopicNotInReviewError => StatusCodes.Status409Conflict,
-                _ => StatusCodes.Status500InternalServerError
+                ResearchStoreError => StatusCodes.Status500InternalServerError
             }));
 }

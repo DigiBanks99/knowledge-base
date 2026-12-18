@@ -36,7 +36,7 @@ internal sealed class SearxngSearchSource(IHttpClientFactory httpClientFactory, 
 
     public bool IsConfigured => _settings.SearxngEndpoint is not null;
 
-    public async Task<Result<SearchAnswer, Error>> SearchAsync(
+    public async Task<Result<SearchAnswer, SearchSourceError>> SearchAsync(
         string query,
         DateTimeOffset since,
         CancellationToken cancellationToken)
@@ -47,7 +47,7 @@ internal sealed class SearxngSearchSource(IHttpClientFactory httpClientFactory, 
         }
 
         Uri uri = SearchHttp.Route(_settings.SearxngEndpoint, $"search?q={Uri.EscapeDataString(query)}&format=json");
-        Result<JsonDocument, Error> answer = await SearchHttp.GetJsonAsync(httpClientFactory.CreateClient(HttpClientName), uri, Name, cancellationToken);
+        Result<JsonDocument, SearchSourceError> answer = await SearchHttp.GetJsonAsync(httpClientFactory.CreateClient(HttpClientName), uri, Name, cancellationToken);
         if (answer.IsFailure)
         {
             return answer.Error;
@@ -88,11 +88,11 @@ internal sealed class SearxngSearchSource(IHttpClientFactory httpClientFactory, 
     /// Whether the instance answers and every expected engine is loaded, enabled and not failing. Reading
     /// <c>/config</c> costs no searches.
     /// </summary>
-    public async Task<UnitResult<Error>> ProbeAsync(CancellationToken cancellationToken)
+    public async Task<UnitResult<SearchSourceProbeFailure>> ProbeAsync(CancellationToken cancellationToken)
     {
         if (_settings.SearxngEndpoint is null)
         {
-            return NotConfigured();
+            return (SearchSourceProbeFailure)NotConfigured();
         }
 
         HttpClient client = httpClientFactory.CreateClient(HttpClientName);
@@ -102,23 +102,23 @@ internal sealed class SearxngSearchSource(IHttpClientFactory httpClientFactory, 
             using HttpResponseMessage response = await client.GetAsync(health, cancellationToken);
             if (!response.IsSuccessStatusCode)
             {
-                return new SearchSourceError(Name, $"{health} answered {(int)response.StatusCode} {response.ReasonPhrase}.");
+                return (SearchSourceProbeFailure)new SearchSourceError(Name, $"{health} answered {(int)response.StatusCode} {response.ReasonPhrase}.");
             }
         }
         catch (Exception ex) when (ex is HttpRequestException
             || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
         {
-            return new SearchSourceError(Name, $"{health}: {ex.Message}");
+            return (SearchSourceProbeFailure)new SearchSourceError(Name, $"{health}: {ex.Message}");
         }
 
-        Result<JsonDocument, Error> config = await SearchHttp.GetJsonAsync(
+        Result<JsonDocument, SearchSourceError> config = await SearchHttp.GetJsonAsync(
             client,
             SearchHttp.Route(_settings.SearxngEndpoint, "config"),
             Name,
             cancellationToken);
         if (config.IsFailure)
         {
-            return config.Error;
+            return (SearchSourceProbeFailure)config.Error;
         }
 
         using JsonDocument body = config.Value;
@@ -126,7 +126,7 @@ internal sealed class SearxngSearchSource(IHttpClientFactory httpClientFactory, 
         // empty search from then on.
         if (Engines(body.RootElement) is not { } engines)
         {
-            return new SearchSourceError(Name, "its `/config` answer has no `engines` array.");
+            return (SearchSourceProbeFailure)new SearchSourceError(Name, "its `/config` answer has no `engines` array.");
         }
 
         IReadOnlyList<string> expected = _settings.ExpectedSearxngEngines;
@@ -137,12 +137,12 @@ internal sealed class SearxngSearchSource(IHttpClientFactory httpClientFactory, 
         string[] problems = [.. expected.Select(engine => Problem(engine, engines)).Choose()];
         if (problems.Length == 0)
         {
-            return UnitResult.Success<Error>();
+            return UnitResult.Success<SearchSourceProbeFailure>();
         }
 
         // Status signals top out at degraded, so the message says when it is all of them.
         string described = string.Join(" ", problems);
-        return new SearchEnginesDegradedError(
+        return (SearchSourceProbeFailure)new SearchEnginesDegradedError(
             problems.Length == expected.Count ? $"No engine is answering: {described}" : described);
     }
 

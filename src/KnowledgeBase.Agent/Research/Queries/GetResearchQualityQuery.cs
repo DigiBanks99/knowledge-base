@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Triage;
 
 using Microsoft.Extensions.Options;
@@ -12,7 +13,7 @@ internal sealed class GetResearchQualityQueryHandler(
     IOptions<ResearchSettings> settings,
     TimeProvider timeProvider)
 {
-    public async Task<Result<ResearchQuality, Error>> Handle(GetResearchQualityQuery _, CancellationToken cancellationToken)
+    public async Task<Result<ResearchQuality, ResearchStoreError>> Handle(GetResearchQualityQuery _, CancellationToken cancellationToken)
     {
         DateTimeOffset since = timeProvider.GetUtcNow() - KeeperAgreement.Window;
         return await store

@@ -13,7 +13,7 @@ public sealed record TopicQueries(string Brief, IReadOnlyList<string> Queries)
     public const int MaxBriefLength = 500;
 
     /// <summary>The brief and queries trimmed, or the first thing wrong with them.</summary>
-    public static Result<TopicQueries, Error> Validate(string? brief, IReadOnlyList<string>? queries, DenyListMatcher denied)
+    public static Result<TopicQueries, ValidationError> Validate(string? brief, IReadOnlyList<string>? queries, DenyListMatcher denied)
     {
         string trimmedBrief = brief?.Trim() ?? string.Empty;
         string[] trimmedQueries = [.. (queries ?? []).Select(query => query?.Trim() ?? string.Empty)];
@@ -74,5 +74,5 @@ public sealed record TopicQueries(string Brief, IReadOnlyList<string> Queries)
             : new TopicQueries(trimmedBrief, trimmedQueries);
     }
 
-    private static Result<TopicQueries, Error> Invalid(string code, string message) => new ValidationError(code, message);
+    private static Result<TopicQueries, ValidationError> Invalid(string code, string message) => new ValidationError(code, message);
 }

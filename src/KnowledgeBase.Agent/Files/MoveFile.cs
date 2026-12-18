@@ -10,18 +10,21 @@ public record MoveFileRequest(string SourcePath, string DestinationPath)
     public FileInfo DestinationFileInfo => new(DestinationPath);
 }
 
+/// <summary>What moving a file can fail with.</summary>
+internal union MoveFileFailure(FileNotFoundError, FileMoveError);
+
 /// <remarks>
 /// Moving a file is how the pipeline claims one that just arrived, so a move refused because the file is still open
 /// elsewhere, such as by a virus scanner, is retried rather than leaving the file unclaimed until a restart.
 /// </remarks>
 internal sealed class MoveFileHandler(ILogger<MoveFileHandler> logger)
 {
-    public async Task<Result<string, Error>> Handle(MoveFileRequest request, CancellationToken cancellationToken)
+    public async Task<Result<string, MoveFileFailure>> Handle(MoveFileRequest request, CancellationToken cancellationToken)
     {
         if (!request.SourceFileInfo.Exists)
         {
             logger.FileNotFound(request.SourcePath);
-            return new FileNotFoundError(request.SourcePath);
+            return (MoveFileFailure)new FileNotFoundError(request.SourcePath);
         }
 
         try
@@ -32,7 +35,7 @@ internal sealed class MoveFileHandler(ILogger<MoveFileHandler> logger)
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.FailedToMoveFile(request.SourcePath, request.DestinationPath, ex);
-            return new FileMoveError(request.SourcePath, request.DestinationPath);
+            return (MoveFileFailure)new FileMoveError(request.SourcePath, request.DestinationPath);
         }
     }
 }

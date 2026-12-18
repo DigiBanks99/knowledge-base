@@ -17,7 +17,7 @@ public sealed class DeleteDirectoryHandlerTests : IDisposable
     {
         string directory = Directory.CreateDirectory(_directory.File("knowlege-base")).FullName;
 
-        Result<bool, Error> deleted = _handler.Handle(new DeleteDirectoryRequest(directory));
+        Result<bool, DeleteDirectoryFailure> deleted = _handler.Handle(new DeleteDirectoryRequest(directory));
 
         ItShouldRemoveTheDirectory();
 
@@ -35,12 +35,12 @@ public sealed class DeleteDirectoryHandlerTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(directory, "index.md"), "# Knowledge base");
         Directory.CreateDirectory(Path.Combine(directory, "notes"));
 
-        Result<bool, Error> deleted = _handler.Handle(new DeleteDirectoryRequest(directory));
+        Result<bool, DeleteDirectoryFailure> deleted = _handler.Handle(new DeleteDirectoryRequest(directory));
 
         ItShouldBeRefusedNamingWhatIsLeft();
         ItShouldLeaveTheDirectoryAndItsPages();
 
-        void ItShouldBeRefusedNamingWhatIsLeft() => deleted.Error.ShouldBeOfType<DirectoryNotEmptyError>().ShouldSatisfyAllConditions(
+        void ItShouldBeRefusedNamingWhatIsLeft() => deleted.Error.Error.ShouldBeOfType<DirectoryNotEmptyError>().ShouldSatisfyAllConditions(
             error => error.Entries.ShouldBe(["index.md", "notes/"]),
             error => error.Message.ShouldContain("`MoveFile`", Case.Sensitive));
 
@@ -52,10 +52,10 @@ public sealed class DeleteDirectoryHandlerTests : IDisposable
     {
         string directory = _directory.File("missing");
 
-        Result<bool, Error> deleted = _handler.Handle(new DeleteDirectoryRequest(directory));
+        Result<bool, DeleteDirectoryFailure> deleted = _handler.Handle(new DeleteDirectoryRequest(directory));
 
         ItShouldBeNotFound();
 
-        void ItShouldBeNotFound() => deleted.Error.ShouldBeOfType<DirectoryNotFoundError>();
+        void ItShouldBeNotFound() => deleted.Error.Error.ShouldBeOfType<DirectoryNotFoundError>();
     }
 }

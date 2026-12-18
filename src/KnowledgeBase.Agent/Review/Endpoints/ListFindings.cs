@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 
+using KnowledgeBase.Agent.Files;
 using KnowledgeBase.Agent.Files.Errors;
 using KnowledgeBase.Agent.Review.Models;
 using KnowledgeBase.Agent.Review.Queries;
@@ -39,7 +40,11 @@ internal static class ListFindings
             error => Results.Problem(error.Message, statusCode: error switch
             {
                 ValidationError => StatusCodes.Status400BadRequest,
-                DirectoryNotFoundError => StatusCodes.Status404NotFound,
-                _ => StatusCodes.Status500InternalServerError
+                ListFilesFailure listing => listing switch
+                {
+                    DirectoryNotFoundError => StatusCodes.Status404NotFound,
+                    DirectoryReadError => StatusCodes.Status500InternalServerError
+                },
+                FileReadError => StatusCodes.Status500InternalServerError
             }));
 }

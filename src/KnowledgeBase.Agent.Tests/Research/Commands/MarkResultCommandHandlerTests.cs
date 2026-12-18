@@ -54,7 +54,7 @@ public sealed class MarkResultCommandHandlerTests
     {
         ResearchBatch before = _state.CompletedBatches.Single();
 
-        Result<BatchResult, Error> marked = await _handler.Handle(new MarkResultCommand(Slug, FirstSearch, Discarded, ResultMark.Useful), CancellationToken.None);
+        Result<BatchResult, MarkResultFailure> marked = await _handler.Handle(new MarkResultCommand(Slug, FirstSearch, Discarded, ResultMark.Useful), CancellationToken.None);
 
         ItShouldStoreTheMarkWithTheResult();
         ItShouldLeaveTheVerdictAsItWas();
@@ -77,7 +77,7 @@ public sealed class MarkResultCommandHandlerTests
     [Test]
     public async Task TheAuthorMarksAResultWhoseNoteIsStillBeingFiled()
     {
-        Result<BatchResult, Error> marked = await _handler.Handle(new MarkResultCommand(Slug, SecondSearch, Kept, ResultMark.Noise), CancellationToken.None);
+        Result<BatchResult, MarkResultFailure> marked = await _handler.Handle(new MarkResultCommand(Slug, SecondSearch, Kept, ResultMark.Noise), CancellationToken.None);
 
         ItShouldStoreTheMarkInTheAwaitingBatch();
         ItShouldKeepTheBatchAwaitingItsNote();
@@ -96,7 +96,7 @@ public sealed class MarkResultCommandHandlerTests
     {
         await _handler.Handle(new MarkResultCommand(Slug, FirstSearch, Discarded, ResultMark.Noise), CancellationToken.None);
 
-        Result<BatchResult, Error> cleared = await _handler.Handle(new MarkResultCommand(Slug, FirstSearch, Discarded, null), CancellationToken.None);
+        Result<BatchResult, MarkResultFailure> cleared = await _handler.Handle(new MarkResultCommand(Slug, FirstSearch, Discarded, null), CancellationToken.None);
 
         ItShouldRemoveTheMark();
 
@@ -110,12 +110,12 @@ public sealed class MarkResultCommandHandlerTests
     [Test]
     public async Task TheMarkIsNeitherUsefulNorNoise()
     {
-        Result<BatchResult, Error> marked = await _handler.Handle(new MarkResultCommand(Slug, FirstSearch, Discarded, (ResultMark)7), CancellationToken.None);
+        Result<BatchResult, MarkResultFailure> marked = await _handler.Handle(new MarkResultCommand(Slug, FirstSearch, Discarded, (ResultMark)7), CancellationToken.None);
 
         ItShouldBeRefused();
         ItShouldStoreNoMark();
 
-        void ItShouldBeRefused() => marked.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("InvalidMark");
+        void ItShouldBeRefused() => marked.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("InvalidMark");
 
         void ItShouldStoreNoMark() => _state.CompletedBatches.Single().Results.Single().Mark.ShouldBeNull();
     }
@@ -126,12 +126,12 @@ public sealed class MarkResultCommandHandlerTests
     [Arguments(Unfetched)]
     public async Task TheResultHasNoVerdictFromTheKeeper(string url)
     {
-        Result<BatchResult, Error> marked = await _handler.Handle(new MarkResultCommand(Slug, SecondSearch, url, ResultMark.Useful), CancellationToken.None);
+        Result<BatchResult, MarkResultFailure> marked = await _handler.Handle(new MarkResultCommand(Slug, SecondSearch, url, ResultMark.Useful), CancellationToken.None);
 
         ItShouldBeRefused();
         ItShouldStoreNoMark();
 
-        void ItShouldBeRefused() => marked.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("ResultNotJudged");
+        void ItShouldBeRefused() => marked.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("ResultNotJudged");
 
         void ItShouldStoreNoMark() => _state.AwaitingBatches[Atlas].Batch.Results.ShouldAllBe(result => result.Mark == null);
     }
@@ -139,25 +139,25 @@ public sealed class MarkResultCommandHandlerTests
     [Test]
     public async Task TheResultsBatchWasPruned()
     {
-        Result<BatchResult, Error> marked = await _handler.Handle(
+        Result<BatchResult, MarkResultFailure> marked = await _handler.Handle(
             new MarkResultCommand(Slug, FirstSearch.AddDays(-30), Discarded, ResultMark.Useful),
             CancellationToken.None);
 
         ItShouldNotFindIt();
 
-        void ItShouldNotFindIt() => marked.Error.ShouldBeOfType<ResultNotFoundError>();
+        void ItShouldNotFindIt() => marked.Error.Error.ShouldBeOfType<ResultNotFoundError>();
     }
 
     [Test]
     public async Task TheSlugLeavesTheWiki()
     {
-        Result<BatchResult, Error> marked = await _handler.Handle(
+        Result<BatchResult, MarkResultFailure> marked = await _handler.Handle(
             new MarkResultCommand("..--secrets", FirstSearch, Discarded, ResultMark.Useful),
             CancellationToken.None);
 
         ItShouldBeRefused();
 
-        void ItShouldBeRefused() => marked.Error.ShouldBeOfType<ValidationError>();
+        void ItShouldBeRefused() => marked.Error.Error.ShouldBeOfType<ValidationError>();
     }
 
     private static BatchResult Result(string url, Verdict? verdict) =>

@@ -40,6 +40,6 @@ internal static class SetDenyListEntryState
             {
                 ValidationError => StatusCodes.Status400BadRequest,
                 DenyListEntryNotFoundError => StatusCodes.Status404NotFound,
-                _ => StatusCodes.Status500InternalServerError
+                ResearchStoreError => StatusCodes.Status500InternalServerError
             }));
 }

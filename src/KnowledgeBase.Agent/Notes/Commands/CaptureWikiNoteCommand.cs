@@ -15,7 +15,7 @@ internal sealed class CaptureWikiNoteCommandHandler(
 {
     private readonly WikiConfigurationSettings _settings = options.Value;
 
-    public async Task<Result<string, Error>> Handle(
+    public async Task<Result<string, CreateFileFailure>> Handle(
         CaptureWikiNoteCommand command,
         CancellationToken cancellationToken)
     {

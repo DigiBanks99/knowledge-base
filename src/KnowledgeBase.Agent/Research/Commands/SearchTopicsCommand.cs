@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Search;
 
@@ -23,7 +24,7 @@ internal sealed class SearchTopicsCommandHandler(
     /// Searches up to <see cref="ResearchSettings.TopicsPerCycle"/> due topics, most overdue first. A topic whose search
     /// fails is logged and left due; the rest of the cycle carries on.
     /// </summary>
-    public async Task<Result<SearchCycle, Error>> Handle(SearchTopicsCommand _, CancellationToken cancellationToken) =>
+    public async Task<Result<SearchCycle, ResearchStoreError>> Handle(SearchTopicsCommand _, CancellationToken cancellationToken) =>
         await store
             .ListTopicsAsync(cancellationToken)
             .Bind(async topics => await store
@@ -42,14 +43,14 @@ internal sealed class SearchTopicsCommandHandler(
         List<string> failed = [];
         foreach (ResearchTopic topic in due)
         {
-            Result<TopicSearchOutcome, Error> outcome = await topicSearch.SearchAsync(topic.Path, SearchStart.Scheduled, cancellationToken);
+            Result<TopicSearchOutcome, TopicSearchFailure> outcome = await topicSearch.SearchAsync(topic.Path, SearchStart.Scheduled, cancellationToken);
             if (outcome.IsSuccess)
             {
                 searched.Add(outcome.Value);
             }
             else
             {
-                logger.TopicSearchFailed(topic.Path, outcome.Error);
+                logger.TopicSearchFailed(topic.Path, outcome.Error.Error);
                 failed.Add(topic.Path);
             }
         }

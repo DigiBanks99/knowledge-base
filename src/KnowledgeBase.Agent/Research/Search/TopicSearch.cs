@@ -12,6 +12,21 @@ namespace KnowledgeBase.Agent.Research.Search;
 public sealed record TopicSearchOutcome(string Topic, int Found, int Kept);
 
 /// <summary>
+/// What searching a topic can fail with: refused as it stands, a source that could not be searched (or, as an
+/// <see cref="AggregateError"/> of them, every source), or the store.
+/// </summary>
+internal union TopicSearchFailure(
+    TopicBeingSearchedError,
+    TopicNotFoundError,
+    TopicMutedError,
+    TopicNeedsReviewError,
+    TopicNotCuratedError,
+    BatchInFlightError,
+    SearchSourceError,
+    AggregateError,
+    ResearchStoreError);
+
+/// <summary>
 /// Searches one topic: every query against every configured source, the results filtered, the kept ones written as
 /// the topic's pending batch and the topic marked searched. Plain code, no model. Every search that runs is recorded
 /// as a run, whether it kept something, nothing or failed, so the topic's history shows research happening.
@@ -31,30 +46,33 @@ internal sealed class TopicSearch(
     /// The topic's state is read afresh, so a topic muted, pruned or searched since it was chosen is refused rather
     /// than searched again. A refused search sends nothing anywhere, so it is not recorded.
     /// </summary>
-    public async Task<Result<TopicSearchOutcome, Error>> SearchAsync(
+    public async Task<Result<TopicSearchOutcome, TopicSearchFailure>> SearchAsync(
         string topic,
         SearchStart start,
         CancellationToken cancellationToken)
     {
         if (!_searching.TryAdd(topic, 0))
         {
-            return new TopicBeingSearchedError(topic);
+            return (TopicSearchFailure)new TopicBeingSearchedError(topic);
         }
 
         try
         {
             return await store
                 .ReadTopicAsync(topic, cancellationToken)
-                .Bind(current => current.ToResult<ResearchTopic, Error>(new TopicNotFoundError(topic)))
-                .Ensure(current => !current.Muted, current => new TopicMutedError(current.Path))
-                .Ensure(current => !current.NeedsReview, current => new TopicNeedsReviewError(current.Path))
-                .Ensure(current => current.Queries.Count > 0, current => new TopicNotCuratedError(current.Path))
+                .MapError(TopicSearchFailure (error) => error)
+                .Bind(current => current.ToResult<ResearchTopic, TopicSearchFailure>(new TopicNotFoundError(topic)))
+                .Ensure(current => !current.Muted, TopicSearchFailure (current) => new TopicMutedError(current.Path))
+                .Ensure(current => !current.NeedsReview, TopicSearchFailure (current) => new TopicNeedsReviewError(current.Path))
+                .Ensure(current => current.Queries.Count > 0, TopicSearchFailure (current) => new TopicNotCuratedError(current.Path))
                 .Bind(async current => await store
                     .ListTopicsInFlightAsync(cancellationToken)
-                    .Ensure(inFlight => !inFlight.Contains(current.Path), Error (_) => new BatchInFlightError(current.Path))
+                    .MapError(TopicSearchFailure (error) => error)
+                    .Ensure(inFlight => !inFlight.Contains(current.Path), TopicSearchFailure (_) => new BatchInFlightError(current.Path))
                     .Map(_ => current))
                 .Bind(async current => await store
                     .ReadBlockedDomainsAsync(cancellationToken)
+                    .MapError(TopicSearchFailure (error) => error)
                     .Bind(blocked => SearchAndRecordAsync(current, blocked, start, cancellationToken)));
         }
         finally
@@ -63,7 +81,7 @@ internal sealed class TopicSearch(
         }
     }
 
-    private async Task<Result<TopicSearchOutcome, Error>> SearchAndRecordAsync(
+    private async Task<Result<TopicSearchOutcome, TopicSearchFailure>> SearchAndRecordAsync(
         ResearchTopic topic,
         BlockedDomains blockedDomains,
         SearchStart start,
@@ -77,7 +95,7 @@ internal sealed class TopicSearch(
         DateTimeOffset completedAt = timeProvider.GetUtcNow();
         AgentRun run = attempt is { Outcome.IsSuccess: true, Filtered: { } filtered }
             ? SearchRuns.Searched(runId, topic.Path, start, now, completedAt, calls, filtered)
-            : SearchRuns.Failed(runId, topic.Path, start, now, completedAt, calls, attempt.Filtered, attempt.BatchWritten, attempt.Outcome.Error);
+            : SearchRuns.Failed(runId, topic.Path, start, now, completedAt, calls, attempt.Filtered, attempt.BatchWritten, attempt.Outcome.Error.Error);
         // By now the search is done and stored; a request cancelled meanwhile must not leave it unrecorded.
         await searchRunLog.RecordAsync(run, CancellationToken.None);
         return attempt.Outcome;
@@ -96,7 +114,7 @@ internal sealed class TopicSearch(
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        Result<bool, Error> complete = Completeness(topic, calls);
+        Result<bool, TopicSearchFailure> complete = Completeness(topic, calls);
         if (complete.IsFailure)
         {
             return new SearchAttempt(complete.Error, null, false);
@@ -116,28 +134,29 @@ internal sealed class TopicSearch(
         if (filtered.Kept.Count > 0)
         {
             await searchRunLog.RecordAsync(SearchRuns.Running(runId, topic.Path, start, now, calls), cancellationToken);
-            Result<Maybe<ResearchBatch>, Error> written = await store.WritePendingBatchAsync(
+            Result<Maybe<ResearchBatch>, ResearchStoreError> written = await store.WritePendingBatchAsync(
                 new ResearchBatch(topic.Path, now, filtered.Kept, runId),
                 cancellationToken);
             if (written.IsFailure)
             {
-                return new SearchAttempt(written.Error, filtered, false);
+                return new SearchAttempt((TopicSearchFailure)written.Error, filtered, false);
             }
 
             if (written.Value.HasNoValue)
             {
-                return new SearchAttempt(new TopicNotFoundError(topic.Path), filtered, false);
+                return new SearchAttempt((TopicSearchFailure)new TopicNotFoundError(topic.Path), filtered, false);
             }
         }
 
         // A search some sources failed is not counted as one: the next still asks them for everything since the last
         // complete search, while what was seen this time is still skipped.
-        Result<TopicSearchOutcome, Error> searched = await store
-            .UpdateTopicAsync(
+        Result<TopicSearchOutcome, TopicSearchFailure> searched = await store
+            .UpdateTopicAsync<TopicSearchFailure>(
                 topic.Path,
                 current => current.HasValue
                     ? Maybe.From(complete.Value ? current.Value.Searched(now, filtered.Seen) : current.Value.Saw(now, filtered.Seen))
-                    : Result.Failure<Maybe<ResearchTopic>, Error>(new TopicNotFoundError(topic.Path)),
+                    : (TopicSearchFailure)new TopicNotFoundError(topic.Path),
+                error => error,
                 cancellationToken)
             .Map(_ => outcome)
             .Tap(result => logger.TopicSearched(
@@ -164,7 +183,7 @@ internal sealed class TopicSearch(
         ISearchSource[] configured = [.. sources.Where(source => source.IsConfigured)];
         return await Task.WhenAll(topic.Queries.SelectMany(query => configured.Select(async source =>
         {
-            Result<SearchAnswer, Error> answer = await source.SearchAsync(query, since, cancellationToken);
+            Result<SearchAnswer, SearchSourceError> answer = await source.SearchAsync(query, since, cancellationToken);
             return new SourceCall(query, source.Name, answer, timeProvider.GetUtcNow());
         })));
     }
@@ -173,15 +192,15 @@ internal sealed class TopicSearch(
     /// Whether every source call answered. A call that failed is logged and the others are still used; the search only
     /// fails when every call did, as then nothing is known and the topic should stay due.
     /// </summary>
-    private Result<bool, Error> Completeness(ResearchTopic topic, IReadOnlyList<SourceCall> calls)
+    private Result<bool, TopicSearchFailure> Completeness(ResearchTopic topic, IReadOnlyList<SourceCall> calls)
     {
         if (calls.Count == 0)
         {
-            return new SearchSourceError("Research", "no search source is configured.");
+            return (TopicSearchFailure)new SearchSourceError("Research", "no search source is configured.");
         }
 
-        Error[] errors = [.. calls.Where(call => call.Answer.IsFailure).Select(call => call.Answer.Error)];
-        foreach (Error error in errors)
+        SearchSourceError[] errors = [.. calls.Where(call => call.Answer.IsFailure).Select(call => call.Answer.Error)];
+        foreach (SearchSourceError error in errors)
         {
             logger.SearchSourceFailed(topic.Path, error);
         }
@@ -197,12 +216,12 @@ internal sealed class TopicSearch(
 
         if (errors.Length == calls.Count)
         {
-            return errors.Length == 1 ? errors[0] : new AggregateError(errors);
+            return errors.Length == 1 ? (TopicSearchFailure)errors[0] : (TopicSearchFailure)new AggregateError(errors);
         }
 
         return errors.Length == 0;
     }
 
     /// <summary>How a search ended, what the filters made of its results if it got that far, and whether its batch was written.</summary>
-    private sealed record SearchAttempt(Result<TopicSearchOutcome, Error> Outcome, FilteredResults? Filtered, bool BatchWritten);
+    private sealed record SearchAttempt(Result<TopicSearchOutcome, TopicSearchFailure> Outcome, FilteredResults? Filtered, bool BatchWritten);
 }

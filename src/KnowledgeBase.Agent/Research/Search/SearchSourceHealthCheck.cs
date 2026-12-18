@@ -13,7 +13,7 @@ internal sealed class SearchSourceHealthCheck<TSource>(TSource source, TimeProvi
     public static TimeSpan ProbeInterval { get; } = TimeSpan.FromMinutes(5);
 
     private readonly SemaphoreSlim _probeLock = new(1, 1);
-    private (UnitResult<Error> Answer, DateTimeOffset At)? _lastProbe;
+    private (UnitResult<SearchSourceProbeFailure> Answer, DateTimeOffset At)? _lastProbe;
 
     public void Dispose() => _probeLock.Dispose();
 
@@ -26,13 +26,13 @@ internal sealed class SearchSourceHealthCheck<TSource>(TSource source, TimeProvi
             return HealthCheckResult.Healthy($"Not used; {source.Name} is not configured.");
         }
 
-        UnitResult<Error> answer = await ProbeAsync(cancellationToken);
+        UnitResult<SearchSourceProbeFailure> answer = await ProbeAsync(cancellationToken);
         return answer.IsSuccess
             ? HealthCheckResult.Healthy("Reachable.")
             : new HealthCheckResult(context.Registration.FailureStatus, answer.Error.Message);
     }
 
-    private async Task<UnitResult<Error>> ProbeAsync(CancellationToken cancellationToken)
+    private async Task<UnitResult<SearchSourceProbeFailure>> ProbeAsync(CancellationToken cancellationToken)
     {
         await _probeLock.WaitAsync(cancellationToken);
         try
@@ -43,7 +43,7 @@ internal sealed class SearchSourceHealthCheck<TSource>(TSource source, TimeProvi
                 return last.Answer;
             }
 
-            UnitResult<Error> answer = await source.ProbeAsync(cancellationToken);
+            UnitResult<SearchSourceProbeFailure> answer = await source.ProbeAsync(cancellationToken);
             _lastProbe = (answer, now);
             return answer;
         }

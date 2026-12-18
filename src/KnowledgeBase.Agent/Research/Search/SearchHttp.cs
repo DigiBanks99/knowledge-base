@@ -5,7 +5,7 @@ namespace KnowledgeBase.Agent.Research.Search;
 /// <summary>Fetches a search source's JSON answer, turning every way it can fail into a <see cref="SearchSourceError"/>.</summary>
 internal static class SearchHttp
 {
-    public static async Task<Result<JsonDocument, Error>> GetJsonAsync(
+    public static async Task<Result<JsonDocument, SearchSourceError>> GetJsonAsync(
         HttpClient client,
         Uri uri,
         string source,

@@ -24,6 +24,7 @@ internal sealed class DiscoverTopicsCommandHandler(
         DiscoverTopicsCommand _,
         CancellationToken cancellationToken) => await store
         .ListTopicsAsync(cancellationToken)
+        .AsError()
         .Bind(known => AdoptAsync(
             [.. wikiTopics.All().Except(known.Select(topic => topic.Path), StringComparer.Ordinal)],
             cancellationToken))
@@ -48,7 +49,7 @@ internal sealed class DiscoverTopicsCommandHandler(
                     topic,
                     current => current.HasValue ? current : Maybe.From(ResearchTopic.New(topic, now)),
                     cancellationToken)
-                .Bind(_ => store.RequestCurationAsync(new CurationRequest(topic, [], now), cancellationToken));
+                .Bind(_ => store.RequestCurationAsync(new CurationRequest(topic, [], now), cancellationToken).AsError());
             if (result.IsSuccess)
             {
                 adopted.Add(topic);

@@ -74,8 +74,10 @@ internal sealed class CurateTopicsCommandHandler(
 
         return await store
             .ListTopicsAsync(cancellationToken)
+            .AsError()
             .Bind(async topics => await store
                 .ListCurationRequestsAsync(cancellationToken)
+                .AsError()
                 .Bind(requests => CurateAsync(topics, requests, cancellationToken)));
     }
 
@@ -177,7 +179,7 @@ internal sealed class CurateTopicsCommandHandler(
         // curated the topic.
         if (run.IsSuccess || (run.Error is AgentRunFailedError failed && HasVerdict(failed.Run)))
         {
-            return await store.CompleteCurationAsync(request, cancellationToken).Map(() => Outcome.Curated);
+            return await store.CompleteCurationAsync(request, cancellationToken).Map(() => Outcome.Curated).AsError();
         }
 
         if (timedOut)
@@ -194,7 +196,8 @@ internal sealed class CurateTopicsCommandHandler(
         logger.CurationFailed(request.Topic, reason);
         return await store
             .FailCurationAsync(new FailedCuration(request, reason, timeProvider.GetUtcNow()), cancellationToken)
-            .Map(() => Outcome.Failed);
+            .Map(() => Outcome.Failed)
+            .AsError();
     }
 
     private static bool HasVerdict(AgentRun? run) =>

@@ -21,7 +21,8 @@ internal sealed class EditWikiCommandHandler(
         CancellationToken cancellationToken)
     {
         Result<IReadOnlyCollection<ReviewFinding>, Error> openFindings = await listFindingsQueryHandler
-            .Handle(new ListFindingsQuery(FindingState.Open), cancellationToken);
+            .Handle(new ListFindingsQuery(FindingState.Open), cancellationToken)
+            .AsError();
         if (openFindings.IsFailure)
         {
             return openFindings.Error;
@@ -51,6 +52,7 @@ internal sealed class EditWikiCommandHandler(
 
         return await listFindingsQueryHandler
             .Handle(new ListFindingsQuery(FindingState.Open), cancellationToken)
-            .Map(remaining => $"Editor resolved {openCount - remaining.Count} of {openCount} open findings.");
+            .Map(remaining => $"Editor resolved {openCount - remaining.Count} of {openCount} open findings.")
+            .AsError();
     }
 }

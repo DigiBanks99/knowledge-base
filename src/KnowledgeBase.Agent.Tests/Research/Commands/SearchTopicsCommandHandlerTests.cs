@@ -1,5 +1,6 @@
 using KnowledgeBase.Agent.Research;
 using KnowledgeBase.Agent.Research.Commands;
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Search;
 
@@ -22,7 +23,7 @@ public sealed class SearchTopicsCommandHandlerTests
         _source.Name.Returns("SearXNG");
         _source.IsConfigured.Returns(true);
         _source.SearchAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .Returns(call => Result.Success<SearchAnswer, Error>(SearchAnswer.Of(
+            .Returns(call => Result.Success<SearchAnswer, SearchSourceError>(SearchAnswer.Of(
                 [new SearchResult($"https://example.com/{Uri.EscapeDataString(call.Arg<string>())}", "A result", null, "SearXNG", null)])));
 
         TimeProvider timeProvider = Substitute.For<TimeProvider>();
@@ -46,7 +47,7 @@ public sealed class SearchTopicsCommandHandlerTests
         Add("projects/in-flight", lastSearched: Now.AddDays(-4));
         _state.PendingBatches["projects/in-flight"] = new ResearchBatch("projects/in-flight", Now.AddDays(-4), []);
 
-        Result<SearchCycle, Error> cycle = await _handler.Handle(new SearchTopicsCommand(), CancellationToken.None);
+        Result<SearchCycle, ResearchStoreError> cycle = await _handler.Handle(new SearchTopicsCommand(), CancellationToken.None);
 
         ItShouldSearchTheMostOverdueUpToTheCap();
         ItShouldWriteTheirBatches();
@@ -67,9 +68,9 @@ public sealed class SearchTopicsCommandHandlerTests
         Add("projects/broken", lastSearched: Now.AddDays(-3), query: "broken");
         Add("projects/working", lastSearched: Now.AddDays(-2), query: "working");
         _source.SearchAsync("broken", Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<SearchAnswer, Error>(new SearchSourceError("SearXNG", "unreachable.")));
+            .Returns(Result.Failure<SearchAnswer, SearchSourceError>(new SearchSourceError("SearXNG", "unreachable.")));
 
-        Result<SearchCycle, Error> cycle = await _handler.Handle(new SearchTopicsCommand(), CancellationToken.None);
+        Result<SearchCycle, ResearchStoreError> cycle = await _handler.Handle(new SearchTopicsCommand(), CancellationToken.None);
 
         ItShouldReportIt();
         ItShouldCarryOnWithTheRest();
@@ -84,7 +85,7 @@ public sealed class SearchTopicsCommandHandlerTests
     {
         Add("projects/recent", lastSearched: Now.AddHours(-1));
 
-        Result<SearchCycle, Error> cycle = await _handler.Handle(new SearchTopicsCommand(), CancellationToken.None);
+        Result<SearchCycle, ResearchStoreError> cycle = await _handler.Handle(new SearchTopicsCommand(), CancellationToken.None);
 
         ItShouldSearchNothing();
 

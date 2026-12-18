@@ -37,7 +37,7 @@ public sealed class ResearchTopicNowCommandHandlerTests
         _source.Name.Returns("SearXNG");
         _source.IsConfigured.Returns(true);
         _source.SearchAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success<SearchAnswer, Error>(SearchAnswer.Of(
+            .Returns(Result.Success<SearchAnswer, SearchSourceError>(SearchAnswer.Of(
                 [new SearchResult("https://example.com/atlas-2", "Atlas 2", null, "SearXNG", Now.AddMinutes(-10))])));
 
         TimeProvider timeProvider = Substitute.For<TimeProvider>();
@@ -65,7 +65,7 @@ public sealed class ResearchTopicNowCommandHandlerTests
     [Test]
     public async Task TheAuthorResearchesATopicBeforeItIsDue()
     {
-        Result<TopicSearchOutcome, Error> outcome = await _handler.Handle(new ResearchTopicNowCommand("projects--atlas"), CancellationToken.None);
+        Result<TopicSearchOutcome, ResearchTopicNowFailure> outcome = await _handler.Handle(new ResearchTopicNowCommand("projects--atlas"), CancellationToken.None);
         string fetched = await _fetched.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         ItShouldSearchItNow();
@@ -86,12 +86,12 @@ public sealed class ResearchTopicNowCommandHandlerTests
         ResearchBatch waiting = new(Atlas, Now.AddHours(-1), []);
         _state.PendingBatches[Atlas] = waiting;
 
-        Result<TopicSearchOutcome, Error> outcome = await _handler.Handle(new ResearchTopicNowCommand("projects--atlas"), CancellationToken.None);
+        Result<TopicSearchOutcome, ResearchTopicNowFailure> outcome = await _handler.Handle(new ResearchTopicNowCommand("projects--atlas"), CancellationToken.None);
 
         ItShouldBeRefused();
         ItShouldKeepTheWaitingResults();
 
-        void ItShouldBeRefused() => outcome.Error.ShouldBeOfType<BatchInFlightError>().Topic.ShouldBe(Atlas);
+        void ItShouldBeRefused() => outcome.Error.Error.ShouldBeOfType<BatchInFlightError>().Topic.ShouldBe(Atlas);
 
         void ItShouldKeepTheWaitingResults() => _state.PendingBatches[Atlas].ShouldBeSameAs(waiting);
     }
@@ -99,11 +99,11 @@ public sealed class ResearchTopicNowCommandHandlerTests
     [Test]
     public async Task TheAuthorResearchesAnUnknownTopic()
     {
-        Result<TopicSearchOutcome, Error> outcome = await _handler.Handle(new ResearchTopicNowCommand("projects--unknown"), CancellationToken.None);
+        Result<TopicSearchOutcome, ResearchTopicNowFailure> outcome = await _handler.Handle(new ResearchTopicNowCommand("projects--unknown"), CancellationToken.None);
 
         ItShouldBeNotFound();
 
-        void ItShouldBeNotFound() => outcome.Error.ShouldBeOfType<TopicNotFoundError>().Topic.ShouldBe("projects/unknown");
+        void ItShouldBeNotFound() => outcome.Error.Error.ShouldBeOfType<TopicNotFoundError>().Topic.ShouldBe("projects/unknown");
     }
 
     [Test]
@@ -113,12 +113,12 @@ public sealed class ResearchTopicNowCommandHandlerTests
     [Arguments("projects")]
     public async Task TheUIAsksForSomethingThatIsNotATopic(string slug)
     {
-        Result<TopicSearchOutcome, Error> outcome = await _handler.Handle(new ResearchTopicNowCommand(slug), CancellationToken.None);
+        Result<TopicSearchOutcome, ResearchTopicNowFailure> outcome = await _handler.Handle(new ResearchTopicNowCommand(slug), CancellationToken.None);
 
         ItShouldBeRefused();
         ItShouldSearchNothing();
 
-        void ItShouldBeRefused() => outcome.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("InvalidTopic");
+        void ItShouldBeRefused() => outcome.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("InvalidTopic");
 
         void ItShouldSearchNothing() =>
             _source.DidNotReceive().SearchAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());

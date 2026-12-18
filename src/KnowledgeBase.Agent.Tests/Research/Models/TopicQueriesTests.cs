@@ -17,7 +17,7 @@ public sealed class TopicQueriesTests
     [Test]
     public void TheBriefAndQueriesAreFine()
     {
-        Result<TopicQueries, Error> result = TopicQueries.Validate(
+        Result<TopicQueries, ValidationError> result = TopicQueries.Validate(
             $"  {Brief}  ",
             ["  atlas framework release  ", "atlas migration guide", "Microsoft atlas integration"],
             _denied);
@@ -36,7 +36,7 @@ public sealed class TopicQueriesTests
     {
         string[] queries = [.. Enumerable.Range(1, count).Select(index => $"atlas query {index}")];
 
-        Result<TopicQueries, Error> result = TopicQueries.Validate(Brief, queries, _denied);
+        Result<TopicQueries, ValidationError> result = TopicQueries.Validate(Brief, queries, _denied);
 
         ItShouldBeRefused();
         ItShouldSayHowManyAreAllowed();
@@ -52,7 +52,7 @@ public sealed class TopicQueriesTests
     {
         string query = new('a', TopicQueries.MaxQueryLength + 1);
 
-        Result<TopicQueries, Error> result = TopicQueries.Validate(Brief, ["atlas release", query], _denied);
+        Result<TopicQueries, ValidationError> result = TopicQueries.Validate(Brief, ["atlas release", query], _denied);
 
         ItShouldNameTheQueryAndTheLimit();
 
@@ -67,7 +67,7 @@ public sealed class TopicQueriesTests
     [Arguments("   ")]
     public void AQueryIsBlank(string query)
     {
-        Result<TopicQueries, Error> result = TopicQueries.Validate(Brief, [query], _denied);
+        Result<TopicQueries, ValidationError> result = TopicQueries.Validate(Brief, [query], _denied);
 
         ItShouldBeRefused();
 
@@ -77,7 +77,7 @@ public sealed class TopicQueriesTests
     [Test]
     public void AQueryRepeatsAnother()
     {
-        Result<TopicQueries, Error> result = TopicQueries.Validate(Brief, ["atlas release", "Atlas Release"], _denied);
+        Result<TopicQueries, ValidationError> result = TopicQueries.Validate(Brief, ["atlas release", "Atlas Release"], _denied);
 
         ItShouldBeRefused();
 
@@ -89,7 +89,7 @@ public sealed class TopicQueriesTests
     [Arguments(" ")]
     public void TheBriefIsMissing(string? brief)
     {
-        Result<TopicQueries, Error> result = TopicQueries.Validate(brief, ["atlas release"], _denied);
+        Result<TopicQueries, ValidationError> result = TopicQueries.Validate(brief, ["atlas release"], _denied);
 
         ItShouldBeRefused();
 
@@ -99,7 +99,7 @@ public sealed class TopicQueriesTests
     [Test]
     public void TheBriefIsTooLong()
     {
-        Result<TopicQueries, Error> result = TopicQueries.Validate(new string('b', TopicQueries.MaxBriefLength + 1), ["atlas release"], _denied);
+        Result<TopicQueries, ValidationError> result = TopicQueries.Validate(new string('b', TopicQueries.MaxBriefLength + 1), ["atlas release"], _denied);
 
         ItShouldBeRefused();
 
@@ -112,7 +112,7 @@ public sealed class TopicQueriesTests
     [Arguments("jane-doe atlas talk")]
     public void AQueryNamesSomeoneDenied(string query)
     {
-        Result<TopicQueries, Error> result = TopicQueries.Validate(Brief, ["atlas release", query], _denied);
+        Result<TopicQueries, ValidationError> result = TopicQueries.Validate(Brief, ["atlas release", query], _denied);
 
         ItShouldBeRefused();
         ItShouldSayWhichQueryAndName();
@@ -125,7 +125,7 @@ public sealed class TopicQueriesTests
     [Test]
     public void AQueryContainsADeniedNameInsideAnotherWord()
     {
-        Result<TopicQueries, Error> result = TopicQueries.Validate(Brief, ["contosoville atlas meetup"], _denied);
+        Result<TopicQueries, ValidationError> result = TopicQueries.Validate(Brief, ["contosoville atlas meetup"], _denied);
 
         ItShouldBeAccepted();
 
@@ -135,7 +135,7 @@ public sealed class TopicQueriesTests
     [Test]
     public void TheBriefNamesSomeoneDenied()
     {
-        Result<TopicQueries, Error> result = TopicQueries.Validate("What Jane Doe should know about Atlas.", ["atlas release"], _denied);
+        Result<TopicQueries, ValidationError> result = TopicQueries.Validate("What Jane Doe should know about Atlas.", ["atlas release"], _denied);
 
         ItShouldBeRefused();
         ItShouldNameThem();

@@ -5,19 +5,22 @@ namespace KnowledgeBase.Agent.Files;
 
 public record DeleteDirectoryRequest(string DirectoryPath);
 
+/// <summary>What deleting a directory can fail with.</summary>
+internal union DeleteDirectoryFailure(DirectoryNotFoundError, DirectoryNotEmptyError, DeleteDirectoryError);
+
 /// <summary>
 /// Deletes an empty directory. Never recursive: whatever is inside is moved or deleted first, one tool call per file,
 /// so a run's record shows every page that left the directory.
 /// </summary>
 internal sealed class DeleteDirectoryHandler(ILogger<DeleteDirectoryHandler> logger)
 {
-    public Result<bool, Error> Handle(DeleteDirectoryRequest request)
+    public Result<bool, DeleteDirectoryFailure> Handle(DeleteDirectoryRequest request)
     {
         DirectoryInfo directory = new(request.DirectoryPath);
         if (!directory.Exists)
         {
             logger.DirectoryNotFound(directory.FullName);
-            return DirectoryNotFoundError.Create(directory);
+            return (DeleteDirectoryFailure)DirectoryNotFoundError.Create(directory);
         }
 
         string[] entries = [.. directory
@@ -26,7 +29,7 @@ internal sealed class DeleteDirectoryHandler(ILogger<DeleteDirectoryHandler> log
             .Order(StringComparer.Ordinal)];
         if (entries.Length > 0)
         {
-            return new DirectoryNotEmptyError(directory.FullName, entries);
+            return (DeleteDirectoryFailure)new DirectoryNotEmptyError(directory.FullName, entries);
         }
 
         try
@@ -38,7 +41,7 @@ internal sealed class DeleteDirectoryHandler(ILogger<DeleteDirectoryHandler> log
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             logger.FailedToDeleteDirectory(directory.FullName, ex);
-            return new DeleteDirectoryError(directory.FullName, ex.Message);
+            return (DeleteDirectoryFailure)new DeleteDirectoryError(directory.FullName, ex.Message);
         }
     }
 }

@@ -13,8 +13,14 @@ using Microsoft.Extensions.Options;
 
 namespace KnowledgeBase.Agent.Conversations;
 
+public sealed class ConversationNotFoundError(string id)
+    : Error("ConversationNotFound", $"Conversation '{id}' was not found.");
+
 public sealed class ConversationBusyError(string id)
     : Error("ConversationBusy", $"Conversation '{id}' is still answering the previous question.");
+
+/// <summary>Why a question could not be asked in a conversation.</summary>
+internal union AskQuestionFailure(ConversationNotFoundError, ConversationBusyError);
 
 /// <summary>
 /// Multi-turn conversations with the Librarian. Each conversation keeps its agent session on disk, so follow-up
@@ -66,9 +72,10 @@ internal sealed class ConversationService(
 
     /// <summary>
     /// Asks the Librarian a question within a conversation and streams the answer as it is written. Fails with
-    /// <see cref="ConversationBusyError"/> if the conversation is still answering a previous question.
+    /// <see cref="ConversationNotFoundError"/> for an unknown conversation and <see cref="ConversationBusyError"/> if it is
+    /// still answering a previous question.
     /// </summary>
-    public async Task<Result<IAsyncEnumerable<SseItem<ConversationStreamEvent>>, Error>> AskAsync(
+    public async Task<Result<IAsyncEnumerable<SseItem<ConversationStreamEvent>>, AskQuestionFailure>> AskAsync(
         string id,
         string question,
         CancellationToken cancellationToken)
@@ -76,16 +83,16 @@ internal sealed class ConversationService(
         StoredConversation? stored = await ReadAsync(id, cancellationToken);
         if (stored is null)
         {
-            return new ValidationError("ConversationNotFound", $"Conversation '{id}' was not found.");
+            return (AskQuestionFailure)new ConversationNotFoundError(id);
         }
 
         SemaphoreSlim conversationLock = _conversationLocks.GetOrAdd(id, _ => new SemaphoreSlim(1, 1));
         if (!await conversationLock.WaitAsync(0, cancellationToken))
         {
-            return new ConversationBusyError(id);
+            return (AskQuestionFailure)new ConversationBusyError(id);
         }
 
-        return Result.Success<IAsyncEnumerable<SseItem<ConversationStreamEvent>>, Error>(
+        return Result.Success<IAsyncEnumerable<SseItem<ConversationStreamEvent>>, AskQuestionFailure>(
             AnswerAsync(stored, question, conversationLock, cancellationToken));
     }
 

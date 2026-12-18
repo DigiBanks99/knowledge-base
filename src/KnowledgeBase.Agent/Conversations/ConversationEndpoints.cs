@@ -85,14 +85,14 @@ internal static class ConversationEndpoints
             return Results.Problem($"A question must have between 1 and {MaxQuestionLength} characters.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        Result<IAsyncEnumerable<SseItem<ConversationStreamEvent>>, Error> answer =
+        Result<IAsyncEnumerable<SseItem<ConversationStreamEvent>>, AskQuestionFailure> answer =
             await service.AskAsync(id, request.Text.Trim(), cancellationToken);
         return answer.Match(
             TypedResults.ServerSentEvents,
             error => Results.Problem(error.Message, statusCode: error switch
             {
-                ConversationBusyError => StatusCodes.Status409Conflict,
-                _ => StatusCodes.Status404NotFound
+                ConversationNotFoundError => StatusCodes.Status404NotFound,
+                ConversationBusyError => StatusCodes.Status409Conflict
             }));
     }
 }

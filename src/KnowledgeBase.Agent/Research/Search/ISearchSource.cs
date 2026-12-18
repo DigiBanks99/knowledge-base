@@ -13,10 +13,10 @@ internal interface ISearchSource
 
     /// <summary>The source's results for <paramref name="query"/>, newest first where the source can sort by date.</summary>
     /// <param name="since">The oldest results worth returning, for a source that can filter by date.</param>
-    Task<Result<SearchAnswer, Error>> SearchAsync(string query, DateTimeOffset since, CancellationToken cancellationToken);
+    Task<Result<SearchAnswer, SearchSourceError>> SearchAsync(string query, DateTimeOffset since, CancellationToken cancellationToken);
 
     /// <summary>Whether the source answers right now, for its status signal.</summary>
-    Task<UnitResult<Error>> ProbeAsync(CancellationToken cancellationToken);
+    Task<UnitResult<SearchSourceProbeFailure>> ProbeAsync(CancellationToken cancellationToken);
 }
 
 /// <summary>
@@ -46,3 +46,6 @@ internal sealed class SearchSourceError(string source, string reason)
 {
     public string Source { get; } = source;
 }
+
+/// <summary>What probing a search source can find wrong with it.</summary>
+internal union SearchSourceProbeFailure(SearchSourceError, SearchEnginesDegradedError);

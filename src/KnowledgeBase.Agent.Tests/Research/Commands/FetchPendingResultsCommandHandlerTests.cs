@@ -48,7 +48,7 @@ public sealed class FetchPendingResultsCommandHandlerTests
         _fetcher.FetchAsync("https://example.com/broken", Arg.Any<BlockedDomains>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<PageContent, Error>(new PageFetchFailedError("https://example.com/broken", "it answered 500.")));
 
-        Result<FetchCycle, Error> cycle = await _handler.Handle(new FetchPendingResultsCommand(), CancellationToken.None);
+        Result<FetchCycle, ResearchStoreError> cycle = await _handler.Handle(new FetchPendingResultsCommand(), CancellationToken.None);
 
         ItShouldFetchEveryTopicsPages();
         ItShouldReportEachTopic();
@@ -67,9 +67,9 @@ public sealed class FetchPendingResultsCommandHandlerTests
         Add("projects/atlas", "https://example.com/atlas");
         Add("learning/rust", "https://example.com/rust");
         _store.ReadPendingBatchAsync("projects/atlas", Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<Maybe<ResearchBatch>, Error>(new ResearchStoreError("projects--atlas.json", "corrupt")));
+            .Returns(Result.Failure<Maybe<ResearchBatch>, ResearchStoreError>(new ResearchStoreError("projects--atlas.json", "corrupt")));
 
-        Result<FetchCycle, Error> cycle = await _handler.Handle(new FetchPendingResultsCommand(), CancellationToken.None);
+        Result<FetchCycle, ResearchStoreError> cycle = await _handler.Handle(new FetchPendingResultsCommand(), CancellationToken.None);
 
         ItShouldCarryOnWithTheOthers();
 

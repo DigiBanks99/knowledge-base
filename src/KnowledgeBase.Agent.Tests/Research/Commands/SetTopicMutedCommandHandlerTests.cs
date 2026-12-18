@@ -28,7 +28,7 @@ public sealed class SetTopicMutedCommandHandlerTests
     [Test]
     public async Task TheAuthorMutesATopic()
     {
-        Result<ResearchTopic, Error> result = await _handler.Handle(new SetTopicMutedCommand("projects--atlas", true), CancellationToken.None);
+        Result<ResearchTopic, SetTopicMutedFailure> result = await _handler.Handle(new SetTopicMutedCommand("projects--atlas", true), CancellationToken.None);
 
         ItShouldMuteIt();
         ItShouldKeepTheRestOfItsState();
@@ -56,12 +56,12 @@ public sealed class SetTopicMutedCommandHandlerTests
     [Test]
     public async Task TheAuthorMutesAnUnknownTopic()
     {
-        Result<ResearchTopic, Error> result = await _handler.Handle(new SetTopicMutedCommand("projects--unknown", true), CancellationToken.None);
+        Result<ResearchTopic, SetTopicMutedFailure> result = await _handler.Handle(new SetTopicMutedCommand("projects--unknown", true), CancellationToken.None);
 
         ItShouldBeNotFound();
         ItShouldNotCreateIt();
 
-        void ItShouldBeNotFound() => result.Error.ShouldBeOfType<TopicNotFoundError>().Topic.ShouldBe("projects/unknown");
+        void ItShouldBeNotFound() => result.Error.Error.ShouldBeOfType<TopicNotFoundError>().Topic.ShouldBe("projects/unknown");
 
         void ItShouldNotCreateIt() => _state.Topics.Keys.ShouldBe(["projects/atlas"]);
     }
@@ -74,12 +74,12 @@ public sealed class SetTopicMutedCommandHandlerTests
     [Arguments("projects")]
     public async Task TheUIAsksForSomethingThatIsNotATopic(string slug)
     {
-        Result<ResearchTopic, Error> result = await _handler.Handle(new SetTopicMutedCommand(slug, true), CancellationToken.None);
+        Result<ResearchTopic, SetTopicMutedFailure> result = await _handler.Handle(new SetTopicMutedCommand(slug, true), CancellationToken.None);
 
         ItShouldBeRefused();
         ItShouldChangeNothing();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("InvalidTopic");
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("InvalidTopic");
 
         void ItShouldChangeNothing() => _state.Topics["projects/atlas"].Muted.ShouldBeFalse();
     }

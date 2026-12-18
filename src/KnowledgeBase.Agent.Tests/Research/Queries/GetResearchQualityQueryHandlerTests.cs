@@ -1,4 +1,5 @@
 using KnowledgeBase.Agent.Research;
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Queries;
 using KnowledgeBase.Agent.Research.Triage;
@@ -38,7 +39,7 @@ public sealed class GetResearchQualityQueryHandlerTests
     [Test]
     public async Task TheAuthorOpensTheStatusPage()
     {
-        Result<ResearchQuality, Error> quality = await _handler.Handle(new GetResearchQualityQuery(), CancellationToken.None);
+        Result<ResearchQuality, ResearchStoreError> quality = await _handler.Handle(new GetResearchQualityQuery(), CancellationToken.None);
 
         ItShouldLabelTheFiguresWithTheConfiguredKeeperModel();
         ItShouldCountOnlyTheLastSevenDays();

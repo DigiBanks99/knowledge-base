@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using KnowledgeBase.Agent.Files;
 using KnowledgeBase.Agent.Review.Commands;
 using KnowledgeBase.Agent.Review.Models;
 using KnowledgeBase.Agent.Review.Tools;
@@ -45,7 +46,7 @@ public sealed class ReviewPipelineTests : IAsyncDisposable
         await _wiki.InitialiseAsync();
         _wiki.Start();
 
-        Result<string, Error> requested = await _wiki.Get<RequestReviewWikiCommandHandler>()
+        Result<string, CreateFileFailure> requested = await _wiki.Get<RequestReviewWikiCommandHandler>()
             .Handle(new RequestReviewWikiCommand(DateTimeOffset.Parse("2026-10-24T10:00:00Z")), CancellationToken.None);
         // Waiting for the outcome rather than a number of runs lets an extra Editor run fail its own check below instead
         // of timing out.

@@ -6,9 +6,8 @@ public record struct ListAgentProvidersQuery;
 
 internal sealed class ListAgentProvidersQueryHandler(IAgentProviderOverrides overrides, IConfiguration configuration)
 {
-    public Result<IReadOnlyList<AgentProviderSetting>, Error> Handle(ListAgentProvidersQuery _) =>
-        Result.Success<IReadOnlyList<AgentProviderSetting>, Error>(
-            [.. KnownAgents.All.Select(agent => Describe(overrides, configuration, agent))]);
+    public IReadOnlyList<AgentProviderSetting> Handle(ListAgentProvidersQuery _) =>
+        [.. KnownAgents.All.Select(agent => Describe(overrides, configuration, agent))];
 
     /// <summary>The agent's provider as the settings page shows it.</summary>
     internal static AgentProviderSetting Describe(

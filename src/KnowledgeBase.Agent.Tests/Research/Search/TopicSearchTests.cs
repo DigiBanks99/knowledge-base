@@ -47,7 +47,7 @@ public sealed class TopicSearchTests
         Answer(_hackerNews, "atlas framework release", Found("https://www.example.com/atlas-2/", Now.AddHours(-1)));
         Answer(_hackerNews, "atlas migration guide", Found("https://example.com/old", LastSearched.AddDays(-1)));
 
-        Result<TopicSearchOutcome, Error> outcome = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> outcome = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
 
         ItShouldSearchEveryQueryOnEverySourceSinceTheLastSearch();
         ItShouldReportWhatItFoundAndKept();
@@ -115,7 +115,7 @@ public sealed class TopicSearchTests
     {
         Answer(_searxng, "atlas framework release", Found("https://example.com/seen", Now.AddHours(-3)));
 
-        Result<TopicSearchOutcome, Error> outcome = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> outcome = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
 
         ItShouldKeepNothing();
         ItShouldWriteNoBatch();
@@ -138,7 +138,7 @@ public sealed class TopicSearchTests
         Fail(_searxng);
         Answer(_hackerNews, "atlas framework release", Found("https://example.com/atlas-2", Now.AddHours(-1)));
 
-        Result<TopicSearchOutcome, Error> outcome = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> outcome = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
 
         ItShouldUseTheOther();
         ItShouldRecordWhatItSaw();
@@ -156,7 +156,7 @@ public sealed class TopicSearchTests
     public async Task AnEngineBehindASourceDoesNotAnswer()
     {
         _searxng.SearchAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success<SearchAnswer, Error>(new SearchAnswer([], [new EngineFailure("bing", "CAPTCHA")])));
+            .Returns(Result.Success<SearchAnswer, SearchSourceError>(new SearchAnswer([], [new EngineFailure("bing", "CAPTCHA")])));
 
         await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
 
@@ -174,18 +174,18 @@ public sealed class TopicSearchTests
     [Test]
     public async Task ATopicIsAlreadyBeingSearched()
     {
-        TaskCompletionSource<Result<SearchAnswer, Error>> slowAnswer = new();
+        TaskCompletionSource<Result<SearchAnswer, SearchSourceError>> slowAnswer = new();
         _searxng.SearchAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns(slowAnswer.Task);
 
-        Task<Result<TopicSearchOutcome, Error>> first = _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
-        Result<TopicSearchOutcome, Error> second = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
-        slowAnswer.SetResult(Result.Success<SearchAnswer, Error>(SearchAnswer.Of([])));
-        Result<TopicSearchOutcome, Error> firstOutcome = await first;
+        Task<Result<TopicSearchOutcome, TopicSearchFailure>> first = _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> second = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
+        slowAnswer.SetResult(Result.Success<SearchAnswer, SearchSourceError>(SearchAnswer.Of([])));
+        Result<TopicSearchOutcome, TopicSearchFailure> firstOutcome = await first;
 
         ItShouldRefuseTheSecondSearch();
         ItShouldLetTheFirstFinish();
 
-        void ItShouldRefuseTheSecondSearch() => second.Error.ShouldBeOfType<TopicBeingSearchedError>().Topic.ShouldBe(Atlas);
+        void ItShouldRefuseTheSecondSearch() => second.Error.Error.ShouldBeOfType<TopicBeingSearchedError>().Topic.ShouldBe(Atlas);
 
         void ItShouldLetTheFirstFinish() => firstOutcome.IsSuccess.ShouldBeTrue();
     }
@@ -196,7 +196,7 @@ public sealed class TopicSearchTests
         Fail(_searxng);
         Fail(_hackerNews);
 
-        Result<TopicSearchOutcome, Error> outcome = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> outcome = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
 
         ItShouldFail();
         ItShouldLeaveTheTopicDue();
@@ -207,7 +207,7 @@ public sealed class TopicSearchTests
             run => run.Error.ShouldBe(outcome.Error.Message),
             run => run.ToolCalls.ShouldAllBe(call => !call.Succeeded));
 
-        void ItShouldFail() => outcome.Error.ShouldBeOfType<AggregateError>().Errors.Count().ShouldBe(4);
+        void ItShouldFail() => outcome.Error.Error.ShouldBeOfType<AggregateError>().Errors.Count().ShouldBe(4);
 
         void ItShouldLeaveTheTopicDue() => _state.Topics[Atlas].LastSearchedAt.ShouldBe(LastSearched);
     }
@@ -231,7 +231,7 @@ public sealed class TopicSearchTests
         _state.BlockedDomains = new BlockedDomains(["contentfarm.example"]);
         Answer(_searxng, "atlas framework release", Found("https://contentfarm.example/atlas", Now.AddHours(-1)));
 
-        Result<TopicSearchOutcome, Error> outcome = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> outcome = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
 
         ItShouldNotKeepIt();
 
@@ -245,20 +245,20 @@ public sealed class TopicSearchTests
         _state.Topics["projects/uncurated"] = ResearchTopic.New("projects/uncurated", Discovered);
         _state.PendingBatches[Atlas] = new ResearchBatch(Atlas, LastSearched, []);
 
-        Result<TopicSearchOutcome, Error> muted = await _search.SearchAsync("projects/muted", SearchStart.Scheduled, CancellationToken.None);
-        Result<TopicSearchOutcome, Error> uncurated = await _search.SearchAsync("projects/uncurated", SearchStart.Scheduled, CancellationToken.None);
-        Result<TopicSearchOutcome, Error> inFlight = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
-        Result<TopicSearchOutcome, Error> unknown = await _search.SearchAsync("projects/unknown", SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> muted = await _search.SearchAsync("projects/muted", SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> uncurated = await _search.SearchAsync("projects/uncurated", SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> inFlight = await _search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> unknown = await _search.SearchAsync("projects/unknown", SearchStart.Scheduled, CancellationToken.None);
 
         ItShouldRefuseEachWithItsReason();
         ItShouldSearchNothing();
         ItShouldRecordNothing();
 
         void ItShouldRefuseEachWithItsReason() => this.ShouldSatisfyAllConditions(
-            () => muted.Error.ShouldBeOfType<TopicMutedError>(),
-            () => uncurated.Error.ShouldBeOfType<TopicNotCuratedError>(),
-            () => inFlight.Error.ShouldBeOfType<BatchInFlightError>(),
-            () => unknown.Error.ShouldBeOfType<TopicNotFoundError>());
+            () => muted.Error.Error.ShouldBeOfType<TopicMutedError>(),
+            () => uncurated.Error.Error.ShouldBeOfType<TopicNotCuratedError>(),
+            () => inFlight.Error.Error.ShouldBeOfType<BatchInFlightError>(),
+            () => unknown.Error.Error.ShouldBeOfType<TopicNotFoundError>());
 
         void ItShouldSearchNothing() =>
             _searxng.DidNotReceive().SearchAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
@@ -292,7 +292,7 @@ public sealed class TopicSearchTests
             _timeProvider);
         Answer(_searxng, "atlas framework release", Found("https://example.com/atlas-2", Now.AddHours(-2)));
 
-        Result<TopicSearchOutcome, Error> outcome = await search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
+        Result<TopicSearchOutcome, TopicSearchFailure> outcome = await search.SearchAsync(Atlas, SearchStart.Scheduled, CancellationToken.None);
 
         ItShouldStillSearch();
 
@@ -307,7 +307,7 @@ public sealed class TopicSearchTests
         source.Name.Returns(name);
         source.IsConfigured.Returns(true);
         source.SearchAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success<SearchAnswer, Error>(SearchAnswer.Of([])));
+            .Returns(Result.Success<SearchAnswer, SearchSourceError>(SearchAnswer.Of([])));
         return source;
     }
 
@@ -316,14 +316,14 @@ public sealed class TopicSearchTests
     {
         SearchResult[] found = [.. results.Select(result => result with { Source = source.Name })];
         source.SearchAsync(query, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Success<SearchAnswer, Error>(SearchAnswer.Of(found)));
+            .Returns(Result.Success<SearchAnswer, SearchSourceError>(SearchAnswer.Of(found)));
     }
 
     private static void Fail(ISearchSource source)
     {
         SearchSourceError error = new(source.Name, "unreachable.");
         source.SearchAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
-            .Returns(Result.Failure<SearchAnswer, Error>(error));
+            .Returns(Result.Failure<SearchAnswer, SearchSourceError>(error));
     }
 
     private static SearchResult Found(string url, DateTimeOffset? publishedAt) => new(url, "A result", null, "", publishedAt);

@@ -1,5 +1,6 @@
 using KnowledgeBase.Agent.Facts.Models;
 using KnowledgeBase.Agent.Facts.Tools;
+using KnowledgeBase.Agent.Files;
 using KnowledgeBase.Agent.Files.Tools;
 using KnowledgeBase.Agent.Notes.Commands;
 using KnowledgeBase.Agent.Research;
@@ -146,7 +147,7 @@ public sealed class IngestionOutcomeTests : IAsyncDisposable
         _wiki.Write(Path.Combine(_wiki.Settings.WikiDirectory, "projects", "knowledge-base"), "index.md", "# Knowledge base\n");
         _wiki.Start();
 
-        Result<string, Error> captured = await _wiki.Get<CaptureWikiNoteCommandHandler>()
+        Result<string, CreateFileFailure> captured = await _wiki.Get<CaptureWikiNoteCommandHandler>()
             .Handle(new CaptureWikiNoteCommand(Path.GetFileNameWithoutExtension(noteName), Note), CancellationToken.None);
         captured.IsSuccess.ShouldBeTrue();
         bool settled = await Eventually.Until(async () =>

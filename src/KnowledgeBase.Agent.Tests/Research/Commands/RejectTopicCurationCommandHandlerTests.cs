@@ -90,10 +90,10 @@ public sealed class RejectTopicCurationCommandHandlerTests
     {
         _state.Topics[Okf] = ResearchTopic.New(Okf, Discovered);
 
-        Result<ResearchTopic, Error> result = await _handler.Handle(new RejectTopicCurationCommand("learning--okf.md", null), CancellationToken.None);
+        Result<ResearchTopic, RejectTopicCurationFailure> result = await _handler.Handle(new RejectTopicCurationCommand("learning--okf.md", null), CancellationToken.None);
 
         ItShouldBeRefused();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<TopicNotCuratedError>();
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<TopicNotCuratedError>();
     }
 }

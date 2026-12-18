@@ -256,7 +256,7 @@ public sealed class RecordTopicChangesCommandHandlerTests
     public async Task OneTopicsStateCannotBeUpdated()
     {
         ResearchStoreError failure = new("research/topics/projects--broken.json", "The file is in use.");
-        _store.UpdateTopicAsync("projects/broken", Arg.Any<Func<Maybe<ResearchTopic>, Result<Maybe<ResearchTopic>, Error>>>(), Arg.Any<CancellationToken>())
+        _store.UpdateTopicAsync("projects/broken", Arg.Any<Func<Maybe<ResearchTopic>, Result<Maybe<ResearchTopic>, Error>>>(), Arg.Any<Func<ResearchStoreError, Error>>(), Arg.Any<CancellationToken>())
             .Returns(Result.Failure<Maybe<ResearchTopic>, Error>(failure));
 
         Result<TopicChanges, Error> result = await _handler.Handle(

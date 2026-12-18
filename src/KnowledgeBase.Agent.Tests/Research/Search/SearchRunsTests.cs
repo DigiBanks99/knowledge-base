@@ -212,13 +212,13 @@ public sealed class SearchRunsTests
         IReadOnlyList<EngineFailure>? unanswered = null) => new(
         query,
         source,
-        Result.Success<SearchAnswer, Error>(new SearchAnswer(
+        Result.Success<SearchAnswer, SearchSourceError>(new SearchAnswer(
             [.. Enumerable.Range(1, count).Select(index => new SearchResult($"https://example.com/{source}/{index}", "A result", null, source, null))],
             unanswered ?? [])),
         answeredAt ?? Started);
 
     private static SourceCall Failed(string query, string source, string reason) =>
-        new(query, source, Result.Failure<SearchAnswer, Error>(new SearchSourceError(source, reason)), Started);
+        new(query, source, Result.Failure<SearchAnswer, SearchSourceError>(new SearchSourceError(source, reason)), Started);
 
     private static FilteredResults Filtered(int kept, int blocked = 0, int alreadySeen = 0, int tooOld = 0) => new(
         [.. Enumerable.Range(1, kept).Select(index => Found($"https://example.com/kept/{index}", null, null))],

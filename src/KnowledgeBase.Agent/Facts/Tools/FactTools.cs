@@ -59,6 +59,7 @@ internal sealed class FactTools(
 
         Result<string, Error> result = await createFileHandler
             .Handle(createFileCommand, cancellationToken)
+            .AsError()
             .TapError(logger.ErrorOccurred);
         return result.IsFailure
             ? throw new InvalidOperationException($"Failed to write facts to {factFilePath}. Error: {result.Error}")
@@ -96,6 +97,7 @@ internal sealed class FactTools(
         string notePath = Path.Combine(_settings.ProcessingNotesDirectory, Path.GetFileName(sourceNote));
         Result<NoteProvenance, Error> provenance = await readFileHandler
             .Handle(new ReadFileRequest(notePath), cancellationToken)
+            .AsError()
             .Bind(ResearchNoteHeader.Parse)
             .TapError(logger.ErrorOccurred);
         return provenance.IsFailure

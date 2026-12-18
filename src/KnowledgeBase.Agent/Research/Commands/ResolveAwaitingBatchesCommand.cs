@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 using KnowledgeBase.Agent.Research.Triage;
 using KnowledgeBase.Agent.Runs;
@@ -38,7 +39,7 @@ internal sealed class ResolveAwaitingBatchesCommandHandler(
     /// </summary>
     public async Task<Result<ResolvedBatches, Error>> Handle(ResolveAwaitingBatchesCommand _, CancellationToken cancellationToken)
     {
-        Result<IReadOnlyList<AwaitingBatch>, Error> awaiting = await store.ListAwaitingBatchesAsync(cancellationToken);
+        Result<IReadOnlyList<AwaitingBatch>, ResearchStoreError> awaiting = await store.ListAwaitingBatchesAsync(cancellationToken);
         if (awaiting.IsFailure)
         {
             return awaiting.Error;
@@ -77,7 +78,7 @@ internal sealed class ResolveAwaitingBatchesCommandHandler(
             }).Add(batch.Batch.Topic);
         }
 
-        Result<int, Error> pruned = await store.PruneCompletedBatchesAsync(
+        Result<int, ResearchStoreError> pruned = await store.PruneCompletedBatchesAsync(
             timeProvider.GetUtcNow() - CompletedBatchRetention,
             cancellationToken);
         if (pruned.IsFailure)
@@ -120,6 +121,6 @@ internal sealed class ResolveAwaitingBatchesCommandHandler(
                 })),
                 cancellationToken)
             .Tap(updated => logger.BatchResolved(topic, outcome.ToString(), updated.HasValue && updated.Value.IsFailing))
-            .Bind(_ => store.CompleteAwaitingBatchAsync(topic, outcome, now, cancellationToken));
+            .Bind(_ => store.CompleteAwaitingBatchAsync(topic, outcome, now, cancellationToken).AsError());
     }
 }

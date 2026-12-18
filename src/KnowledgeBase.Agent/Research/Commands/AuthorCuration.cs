@@ -1,3 +1,4 @@
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 
 namespace KnowledgeBase.Agent.Research.Commands;
@@ -6,7 +7,7 @@ namespace KnowledgeBase.Agent.Research.Commands;
 internal static class AuthorCuration
 {
     /// <summary>Queues a curation of <paramref name="topic"/> that the author asked for, ahead of those page changes asked for.</summary>
-    public static async Task<Result<ResearchTopic, Error>> RequestAsync(
+    public static async Task<Result<ResearchTopic, ResearchStoreError>> RequestAsync(
         IResearchStore store,
         ResearchTopic topic,
         TimeProvider timeProvider,
@@ -19,14 +20,14 @@ internal static class AuthorCuration
 internal static class AuthorText
 {
     /// <summary>The trimmed text (none when it is optional and blank), or what is wrong with it.</summary>
-    public static Result<string?, Error> Validate(string? text, string name, bool required)
+    public static Result<string?, ValidationError> Validate(string? text, string name, bool required)
     {
         string trimmed = text?.Trim() ?? string.Empty;
         if (trimmed.Length == 0)
         {
             return required
                 ? new ValidationError("EmptyText", $"The {name} is empty.")
-                : Result.Success<string?, Error>(null);
+                : Result.Success<string?, ValidationError>(null);
         }
 
         return trimmed.Length > AuthorGuidance.MaxTextLength

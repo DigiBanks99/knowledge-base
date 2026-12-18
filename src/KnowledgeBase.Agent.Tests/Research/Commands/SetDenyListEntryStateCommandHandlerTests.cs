@@ -23,7 +23,7 @@ public sealed class SetDenyListEntryStateCommandHandlerTests
     [Test]
     public async Task TheAuthorAllowsAName()
     {
-        Result<DenyListEntry, Error> result = await _handler.Handle(
+        Result<DenyListEntry, SetDenyListEntryStateFailure> result = await _handler.Handle(
             new SetDenyListEntryStateCommand("jane doe", DenyListState.Allowed),
             CancellationToken.None);
 
@@ -39,14 +39,14 @@ public sealed class SetDenyListEntryStateCommandHandlerTests
     [Test]
     public async Task TheAuthorTogglesAnUnknownName()
     {
-        Result<DenyListEntry, Error> result = await _handler.Handle(
+        Result<DenyListEntry, SetDenyListEntryStateFailure> result = await _handler.Handle(
             new SetDenyListEntryStateCommand("John Smith", DenyListState.Allowed),
             CancellationToken.None);
 
         ItShouldBeNotFound();
         ItShouldChangeNothing();
 
-        void ItShouldBeNotFound() => result.Error.ShouldBeOfType<DenyListEntryNotFoundError>();
+        void ItShouldBeNotFound() => result.Error.Error.ShouldBeOfType<DenyListEntryNotFoundError>();
 
         void ItShouldChangeNothing() => _denyList().ShouldBeSameAs(_initial);
     }
@@ -56,26 +56,26 @@ public sealed class SetDenyListEntryStateCommandHandlerTests
     [Arguments("   ")]
     public async Task TheAuthorTogglesWithoutAName(string name)
     {
-        Result<DenyListEntry, Error> result = await _handler.Handle(
+        Result<DenyListEntry, SetDenyListEntryStateFailure> result = await _handler.Handle(
             new SetDenyListEntryStateCommand(name, DenyListState.Allowed),
             CancellationToken.None);
 
         ItShouldBeRefused();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("DenyListNameRequired");
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("DenyListNameRequired");
     }
 
     [Test]
     public async Task TheAuthorSetsANamePending()
     {
-        Result<DenyListEntry, Error> result = await _handler.Handle(
+        Result<DenyListEntry, SetDenyListEntryStateFailure> result = await _handler.Handle(
             new SetDenyListEntryStateCommand("Jane Doe", DenyListState.Pending),
             CancellationToken.None);
 
         ItShouldBeRefused();
         ItShouldChangeNothing();
 
-        void ItShouldBeRefused() => result.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("DenyListStateInvalid");
+        void ItShouldBeRefused() => result.Error.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("DenyListStateInvalid");
 
         void ItShouldChangeNothing() => _denyList().ShouldBeSameAs(_initial);
     }

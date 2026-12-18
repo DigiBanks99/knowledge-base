@@ -14,6 +14,7 @@ internal sealed class ReadFactsQueryHandler(ReadFileHandler readFileHandler)
         ReadFactsQuery request,
         CancellationToken cancellationToken) => await readFileHandler
             .Handle(new ReadFileRequest(request.FactsPath), cancellationToken)
+            .AsError()
             .Bind(ReadFactsFromContent);
 
     private Result<FactContainer, Error> ReadFactsFromContent(string content) => Result.Try<FactContainer, Error>(

@@ -18,12 +18,12 @@ internal sealed class FakeSearchSource : ISearchSource
     /// <summary>The results every query finds.</summary>
     public IReadOnlyList<SearchResult> Results { get; set; } = [];
 
-    public Task<Result<SearchAnswer, Error>> SearchAsync(
+    public Task<Result<SearchAnswer, SearchSourceError>> SearchAsync(
         string query,
         DateTimeOffset since,
         CancellationToken cancellationToken) =>
-        Task.FromResult(Result.Success<SearchAnswer, Error>(SearchAnswer.Of(Results)));
+        Task.FromResult(Result.Success<SearchAnswer, SearchSourceError>(SearchAnswer.Of(Results)));
 
-    public Task<UnitResult<Error>> ProbeAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(UnitResult.Success<Error>());
+    public Task<UnitResult<SearchSourceProbeFailure>> ProbeAsync(CancellationToken cancellationToken) =>
+        Task.FromResult(UnitResult.Success<SearchSourceProbeFailure>());
 }

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 
+using KnowledgeBase.Agent.Research.Errors;
 using KnowledgeBase.Agent.Research.Models;
 
 namespace KnowledgeBase.Agent.Research.Commands;
@@ -10,14 +11,17 @@ public record SetDenyListEntryStateCommand(
     string Name,
     DenyListState State);
 
+/// <summary>What setting a deny-list entry's state can fail with.</summary>
+internal union SetDenyListEntryStateFailure(ValidationError, DenyListEntryNotFoundError, ResearchStoreError);
+
 internal sealed class SetDenyListEntryStateCommandHandler(
     ILogger<SetDenyListEntryStateCommandHandler> logger,
     IResearchStore store)
 {
-    public async Task<Result<DenyListEntry, Error>> Handle(
+    public async Task<Result<DenyListEntry, SetDenyListEntryStateFailure>> Handle(
         SetDenyListEntryStateCommand request,
         CancellationToken cancellationToken) => await Result
-        .SuccessIf<SetDenyListEntryStateCommand, Error>(
+        .SuccessIf<SetDenyListEntryStateCommand, ValidationError>(
             !string.IsNullOrWhiteSpace(request.Name),
             request,
             new ValidationError("DenyListNameRequired", "The name of the deny-list entry is required."))
@@ -25,7 +29,11 @@ internal sealed class SetDenyListEntryStateCommandHandler(
         .Ensure(
             command => command.State is DenyListState.Denied or DenyListState.Allowed,
             new ValidationError("DenyListStateInvalid", "A name can only be denied or allowed."))
-        .Bind(_ => store.UpdateDenyListAsync(denyList => denyList.WithManual(request.Name, request.State), cancellationToken))
+        .MapError(SetDenyListEntryStateFailure (error) => error)
+        .Bind(_ => store.UpdateDenyListAsync<SetDenyListEntryStateFailure>(
+            denyList => denyList.WithManual(request.Name, request.State).MapError(SetDenyListEntryStateFailure (error) => error),
+            error => error,
+            cancellationToken))
         .Map(denyList => denyList.Find(request.Name)!)
         .Tap(entry => logger.DenyListEntrySet(entry.Name, entry.State));
 }

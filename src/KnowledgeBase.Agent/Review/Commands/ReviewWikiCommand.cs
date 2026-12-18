@@ -43,6 +43,7 @@ internal sealed class ReviewWikiCommandHandler(
 
         return await listFindingsQueryHandler
             .Handle(new ListFindingsQuery(FindingState.Open), cancellationToken)
-            .Map(findings => $"Review requested at {request.RequestTime:O} completed. {findings.Count} findings are open.");
+            .Map(findings => $"Review requested at {request.RequestTime:O} completed. {findings.Count} findings are open.")
+            .AsError();
     }
 }

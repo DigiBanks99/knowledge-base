@@ -3,6 +3,7 @@ using System.Net.ServerSentEvents;
 
 using KnowledgeBase.Agent.Conversations;
 using KnowledgeBase.Agent.Conversations.Models;
+using KnowledgeBase.Agent.Files;
 using KnowledgeBase.Agent.Notes.Commands;
 
 using ModelContextProtocol;
@@ -37,7 +38,7 @@ internal sealed class WikiTools(
         }
 
         string name = $"note-{timeProvider.GetUtcNow():yyyy-MM-dd-HHmmss}";
-        Result<string, Error> captured = await captureNote.Handle(new CaptureWikiNoteCommand(name, content), cancellationToken);
+        Result<string, CreateFileFailure> captured = await captureNote.Handle(new CaptureWikiNoteCommand(name, content), cancellationToken);
 
         return captured.Match(
             filePath => $"Captured as {Path.GetFileName(filePath)}. It will be added to the wiki shortly.",
@@ -63,7 +64,7 @@ internal sealed class WikiTools(
             ? (await conversations.CreateAsync(cancellationToken)).Id
             : conversationId;
 
-        Result<IAsyncEnumerable<SseItem<ConversationStreamEvent>>, Error> asked =
+        Result<IAsyncEnumerable<SseItem<ConversationStreamEvent>>, AskQuestionFailure> asked =
             await conversations.AskAsync(id, question.Trim(), cancellationToken);
         if (asked.IsFailure)
         {

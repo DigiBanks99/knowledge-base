@@ -39,7 +39,6 @@ internal static class SetAgentProvider
             {
                 ValidationError => StatusCodes.Status400BadRequest,
                 UnknownAgentError => StatusCodes.Status404NotFound,
-                ProviderUnavailableError => StatusCodes.Status409Conflict,
-                _ => StatusCodes.Status500InternalServerError
+                ProviderUnavailableError => StatusCodes.Status409Conflict
             }));
 }

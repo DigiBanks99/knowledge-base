@@ -82,13 +82,13 @@ public sealed class ConversationServiceTests : IAsyncDisposable
     {
         await _wiki.InitialiseAsync();
 
-        Result<IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<ConversationStreamEvent>>, Error> answer =
+        Result<IAsyncEnumerable<System.Net.ServerSentEvents.SseItem<ConversationStreamEvent>>, AskQuestionFailure> answer =
             await _conversations.AskAsync(Guid.NewGuid().ToString("N"), "Who is Susan?", CancellationToken.None);
 
         ItShouldRefuseTheQuestion();
         ItShouldNotAskTheLibrarian();
 
-        void ItShouldRefuseTheQuestion() => answer.Error.ShouldBeOfType<ValidationError>().Code.ShouldBe("ConversationNotFound");
+        void ItShouldRefuseTheQuestion() => answer.Error.Error.ShouldBeOfType<ConversationNotFoundError>();
 
         void ItShouldNotAskTheLibrarian() => _wiki.Librarian.Prompts.ShouldBeEmpty();
     }
