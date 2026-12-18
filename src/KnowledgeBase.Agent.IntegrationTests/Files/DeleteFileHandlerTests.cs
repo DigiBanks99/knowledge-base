@@ -1,4 +1,5 @@
 using KnowledgeBase.Agent.Files;
+using KnowledgeBase.Agent.Files.Errors;
 
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -18,7 +19,7 @@ public sealed class DeleteFileHandlerTests : IDisposable
         await File.WriteAllTextAsync(path, "{}");
 
         // A reader that does not share deletion, as File.ReadAllText opens it. Windows refuses the delete meanwhile.
-        Result<bool, Error> deleted;
+        Result<bool, DeleteFileError> deleted;
         Task released;
         using (FileStream reader = new(path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {

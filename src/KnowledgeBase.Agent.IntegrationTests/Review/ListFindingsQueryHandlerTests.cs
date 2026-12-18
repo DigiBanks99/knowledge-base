@@ -80,9 +80,9 @@ public sealed class ListFindingsQueryHandlerTests : IAsyncDisposable
         // As a resolve leaves it while it is moving the finding, or when the open copy could not be deleted.
         _wiki.Write(_wiki.Settings.ReviewOpenFindingsDirectory, $"{resolvedId}.json", openCopy);
 
-        Result<IReadOnlyCollection<ReviewFinding>, Error> all = await List(state: null);
-        Result<IReadOnlyCollection<ReviewFinding>, Error> open = await List(FindingState.Open);
-        Result<IReadOnlyCollection<ReviewFinding>, Error> closed = await List(FindingState.Closed);
+        Result<IReadOnlyCollection<ReviewFinding>, ListFindingsFailure> all = await List(state: null);
+        Result<IReadOnlyCollection<ReviewFinding>, ListFindingsFailure> open = await List(FindingState.Open);
+        Result<IReadOnlyCollection<ReviewFinding>, ListFindingsFailure> closed = await List(FindingState.Closed);
 
         ItShouldListItOnce();
         ItShouldListItAsClosed();
