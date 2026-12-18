@@ -2443,13 +2443,6 @@ export interface operations {
                     "application/json": components["schemas"]["AgentProviderSetting"][];
                 };
             };
-            /** @description Internal Server Error */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
     SetAgentProvider: {
