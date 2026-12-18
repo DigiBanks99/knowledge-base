@@ -29,4 +29,14 @@ public sealed record Conversation(
 internal sealed record StoredConversation(Conversation Conversation, JsonElement? Session);
 
 /// <summary>One event in the stream of an answer: a piece of text, the finished message, or an error.</summary>
-public sealed record ConversationStreamEvent(string? Text = null, ConversationMessage? Message = null, string? Error = null);
+public sealed record ConversationStreamEvent(string? Text = null, ConversationMessage? Message = null, string? Error = null)
+{
+    /// <summary>The event type of a piece of text, which sets <see cref="Text"/>.</summary>
+    public const string DeltaType = "delta";
+
+    /// <summary>The event type of the finished message, which sets <see cref="Message"/>.</summary>
+    public const string DoneType = "done";
+
+    /// <summary>The event type of an error, which sets <see cref="Error"/>.</summary>
+    public const string ErrorType = "error";
+}

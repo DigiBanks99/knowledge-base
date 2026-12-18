@@ -1,9 +1,14 @@
 using System.Net.ServerSentEvents;
 
+using KnowledgeBase.Agent.OpenApi;
+
 namespace KnowledgeBase.Agent.Events;
 
 internal static class EventEndpoints
 {
+    private const string PingEventType = "ping";
+    private const string ChangeEventType = "change";
+
     extension(IEndpointRouteBuilder endpoints)
     {
         public IEndpointRouteBuilder MapEventEndpoints()
@@ -13,7 +18,8 @@ internal static class EventEndpoints
                 .WithTags("events")
                 .WithName("StreamChanges")
                 .WithSummary("Stream changes")
-                .WithDescription("A server-sent event stream that names each area of the knowledge base as it changes.");
+                .WithDescription("A server-sent event stream that names each area of the knowledge base as it changes.")
+                .ProducesServerSentEvents<ChangeEvent>(PingEventType, ChangeEventType);
 
             return endpoints;
         }
@@ -45,14 +51,14 @@ internal static class EventEndpoints
         try
         {
             // Sent straight away so the response starts and the browser knows the stream is open.
-            yield return new SseItem<ChangeEvent>(new ChangeEvent("ping", timeProvider.GetUtcNow()), "ping");
+            yield return new SseItem<ChangeEvent>(new ChangeEvent(PingEventType, timeProvider.GetUtcNow()), PingEventType);
 
             while (!cancellationToken.IsCancellationRequested)
             {
                 Task completed = await Task.WhenAny(nextChange, Task.Delay(HeartbeatInterval, timeProvider, cancellationToken));
                 if (completed != nextChange)
                 {
-                    yield return new SseItem<ChangeEvent>(new ChangeEvent("ping", timeProvider.GetUtcNow()), "ping");
+                    yield return new SseItem<ChangeEvent>(new ChangeEvent(PingEventType, timeProvider.GetUtcNow()), PingEventType);
                     continue;
                 }
 
@@ -61,7 +67,7 @@ internal static class EventEndpoints
                     yield break;
                 }
 
-                yield return new SseItem<ChangeEvent>(changes.Current, "change");
+                yield return new SseItem<ChangeEvent>(changes.Current, ChangeEventType);
                 nextChange = changes.MoveNextAsync().AsTask();
             }
         }

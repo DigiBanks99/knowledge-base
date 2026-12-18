@@ -8,6 +8,7 @@ using KnowledgeBase.Agent.Facts.Tools;
 using KnowledgeBase.Agent.Files.Tools;
 using KnowledgeBase.Agent.Health;
 using KnowledgeBase.Agent.Mcp;
+using KnowledgeBase.Agent.OpenApi;
 using KnowledgeBase.Agent.Research.Tools;
 using KnowledgeBase.Agent.Review.Tools;
 using KnowledgeBase.Agent.Telemetry;
@@ -18,6 +19,7 @@ using Scalar.AspNetCore;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder
+    .AddOpenApiDocumentGenerationSettings()
     .AddConfigFiles()
     .AddAgentProviders()
     .ConfigureAgent(KnownAgents.FactFinder)
@@ -49,9 +51,11 @@ builder
 
 builder.AddAuth().AddMcpConnector();
 
-builder.Services.AddOpenApi();
+builder.AddOpenApiDocument();
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton(TimeProvider.System);
+
+builder.WithoutBackgroundJobsForOpenApiDocumentGeneration();
 
 WebApplication app = builder.Build();
 

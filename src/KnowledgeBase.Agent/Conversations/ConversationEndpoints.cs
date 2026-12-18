@@ -1,6 +1,7 @@
 using System.Net.ServerSentEvents;
 
 using KnowledgeBase.Agent.Conversations.Models;
+using KnowledgeBase.Agent.OpenApi;
 
 namespace KnowledgeBase.Agent.Conversations;
 
@@ -44,7 +45,10 @@ internal static class ConversationEndpoints
                 .WithName("AskQuestion")
                 .WithSummary("Ask the Librarian a question")
                 .WithDescription("Streams the answer as server-sent events: 'delta' events with text, then a 'done' event with the full message, or an 'error' event.")
-                .Produces(StatusCodes.Status200OK, contentType: "text/event-stream")
+                .ProducesServerSentEvents<ConversationStreamEvent>(
+                    ConversationStreamEvent.DeltaType,
+                    ConversationStreamEvent.DoneType,
+                    ConversationStreamEvent.ErrorType)
                 .Produces(StatusCodes.Status400BadRequest)
                 .Produces(StatusCodes.Status404NotFound)
                 .Produces(StatusCodes.Status409Conflict);
