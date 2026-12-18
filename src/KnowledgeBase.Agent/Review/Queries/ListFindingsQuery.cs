@@ -26,27 +26,34 @@ internal sealed class ListFindingsQueryHandler(
         ListFindingsQuery request,
         CancellationToken cancellationToken)
     {
-        string[] findingDirectories = request.DesiredState switch
-        {
-            FindingState.Open => [_settings.ReviewOpenFindingsDirectory],
-            FindingState.Closed => [_settings.ReviewClosedFindingsDirectory],
-            null => [_settings.ReviewOpenFindingsDirectory, _settings.ReviewClosedFindingsDirectory],
-            _ => []
-        };
-        if (findingDirectories.Length == 0)
+        if (request.DesiredState is not (null or FindingState.Open or FindingState.Closed))
         {
             return new ValidationError("UnknownFindingState", $"Unknown finding state: {request.DesiredState}.");
         }
 
-        return await findingDirectories
-            .Select(ListFindingFiles)
-            .ZipResults()
+        return await ListFindingFiles(_settings.ReviewClosedFindingsDirectory)
+            .Bind(closedFiles => request.DesiredState == FindingState.Closed
+                ? Result.Success<IReadOnlyCollection<string>, Error>(closedFiles)
+                : ListOpenFindingFiles(closedFiles).Map(IReadOnlyCollection<string> (openFiles) =>
+                    request.DesiredState == FindingState.Open ? openFiles : [.. openFiles, .. closedFiles]))
             .Bind(files => ReadAllFindings(files, cancellationToken));
     }
 
     private Result<IReadOnlyCollection<string>, Error> ListFindingFiles(string directory) => listFilesHandler
         .Handle(new ListFilesRequest(directory))
         .Map(IReadOnlyCollection<string> (files) => [.. files]);
+
+    /// <summary>
+    /// Lists the open findings that have no closed copy. Resolving a finding writes its closed copy before it deletes
+    /// the open one, so a finding in both folders is resolved: it is being resolved right now, or its open copy could
+    /// not be deleted. Either way it is listed once, as closed, and the Editor is not asked to resolve it again.
+    /// </summary>
+    private Result<IReadOnlyCollection<string>, Error> ListOpenFindingFiles(IReadOnlyCollection<string> closedFiles)
+    {
+        HashSet<string> closedNames = new(closedFiles.Select(file => Path.GetFileName(file)), StringComparer.OrdinalIgnoreCase);
+        return ListFindingFiles(_settings.ReviewOpenFindingsDirectory)
+            .Map(IReadOnlyCollection<string> (openFiles) => [.. openFiles.Where(file => !closedNames.Contains(Path.GetFileName(file)))]);
+    }
 
     private async Task<Result<IReadOnlyCollection<ReviewFinding>, Error>> ReadAllFindings(
         IEnumerable<string> files,

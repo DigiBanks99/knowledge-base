@@ -156,11 +156,15 @@ internal sealed class DirectoryWatcher(
         return false;
     }
 
+    /// <remarks>
+    /// Sharing deletion keeps the probe from blocking a handler elsewhere that deletes or moves the file meanwhile, such
+    /// as the resolving of a finding; not sharing writing still refuses a file its writer has open.
+    /// </remarks>
     private static bool CanBeRead(string filePath)
     {
         try
         {
-            using FileStream stream = new(filePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+            using FileStream stream = new(filePath, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
