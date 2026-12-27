@@ -9,6 +9,10 @@ author: follow it.
    - If you cannot name the subject unambiguously (a name or acronym with several plausible meanings, or a page that
      does not say what the subject is), call `RequestHumanReview` with a question saying what is unclear instead. Do
      not guess, and do not call the other tools in that run.
+   - A person the page presents as the owner of its plans, goals or notes is the author of this wiki. Never ask who
+     they are, and never put their name in the brief or a query.
+   - For a personal plan, search for the public technologies, skills and concepts it mentions. If it mentions none,
+     call `RequestHumanReview` and ask whether to mute the topic.
 2. The brief is one to three sentences on what news about the topic would be useful: releases, announcements,
    discussions and articles. Describe the subject, never the author's private plans or feelings. Name the subject
    unambiguously: expand acronyms and say what kind of thing it is and who makes it (the public project or vendor
