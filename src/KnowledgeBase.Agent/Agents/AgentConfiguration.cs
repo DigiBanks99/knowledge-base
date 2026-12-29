@@ -1,6 +1,7 @@
 using System.ClientModel;
 
 using Anthropic;
+using Anthropic.Models.Messages;
 
 using KnowledgeBase.Agent.Runs;
 using KnowledgeBase.Agent.Wiki.Tools;
@@ -119,8 +120,27 @@ internal static class AgentConfiguration
             ApiKey = anthropic.ApiKey,
         };
 
-        return client.AsIChatClient(anthropic.Model, options.MaxOutputTokens);
+        IChatClient chatClient = client.AsIChatClient(anthropic.Model, options.MaxOutputTokens);
+        return options.Effort is { } level
+            ? WithEffort(chatClient, anthropic.Model, options.MaxOutputTokens, level)
+            : chatClient;
     }
+
+    /// <summary>
+    /// Sends <c>output_config.effort</c> with every request. The SDK's client ignores
+    /// <see cref="ChatOptions.Reasoning"/>, so the request it builds on is supplied here, which must then name the
+    /// model and token limit itself; it still adds the messages, instructions and tools.
+    /// </summary>
+    internal static IChatClient WithEffort(IChatClient chatClient, string model, int maxTokens, Effort effort) => chatClient
+        .AsBuilder()
+        .ConfigureOptions(options => options.RawRepresentationFactory = _ => new MessageCreateParams
+        {
+            Model = model,
+            MaxTokens = maxTokens,
+            Messages = [],
+            OutputConfig = new OutputConfig { Effort = effort },
+        })
+        .Build();
 
     private static IChatClient CreateOpenAICompatibleChatClient(IConfiguration configuration, AgentModelOptions options)
     {

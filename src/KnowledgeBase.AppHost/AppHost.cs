@@ -131,7 +131,8 @@ foreach (string agent in agents)
 {
     api
         .WithEnvironment($"{agent}__Provider", builder.AddParameter($"{agent}Provider"))
-        .WithEnvironment($"{agent}__EnableThinking", builder.AddParameter($"{agent}EnableThinking"));
+        .WithEnvironment($"{agent}__EnableThinking", builder.AddParameter($"{agent}EnableThinking"))
+        .WithEnvironment($"{agent}__Effort", builder.AddParameter($"{agent}Effort"));
 }
 
 // The instructions and wiki rules are markdown files in the private configuration submodule. A deployment builds them

@@ -211,6 +211,7 @@ try {
     $agents = 'FactFinder', 'ThreadWeaver', 'Reviewer', 'Editor', 'Librarian', 'Pleb', 'Clerk'
     # The research agents run on the local model without thinking unless chosen otherwise.
     $localAgents = 'Pleb', 'Clerk'
+    $lowEffortAgents = 'FactFinder', 'Librarian'
     $parameters = @(
         [pscustomobject]@{ Name = 'WikiRootDirectory'; GitHub = 'WIKI_ROOT_DIRECTORY'; Secret = $false; Required = $true; OnVm = $true; Default = '/srv/knowledge-base'; Help = 'Folder on the VM for the wiki and pipeline state.' }
         [pscustomobject]@{ Name = 'AnthropicApiKey'; GitHub = 'ANTHROPIC_API_KEY'; Secret = $true; Required = $true; OnVm = $false; Default = $null; Help = 'Anthropic API key. Required by the AppHost even when no agent uses Anthropic (any placeholder then).' }
@@ -236,6 +237,8 @@ try {
         $isLocal = $localAgents -contains $agent
         $parameters += [pscustomobject]@{ Name = "${agent}Provider"; GitHub = "${upper}_PROVIDER"; Secret = $false; Required = $true; OnVm = $true; Default = $(if ($isLocal) { 'OpenAICompatible' } else { 'Anthropic' }); Help = "Anthropic or OpenAICompatible (the local model) for the $agent." }
         $parameters += [pscustomobject]@{ Name = "${agent}EnableThinking"; GitHub = "${upper}_ENABLE_THINKING"; Secret = $false; Required = $true; OnVm = $true; Default = $(if ($isLocal) { 'false' } else { 'true' }); Help = "true, or false to stop the local model reasoning before it answers for the $agent (Anthropic ignores it)." }
+        $effort = $(if ($lowEffortAgents -contains $agent) { 'low' } else { $null })
+        $parameters += [pscustomobject]@{ Name = "${agent}Effort"; GitHub = "${upper}_EFFORT"; Secret = $false; Required = $false; OnVm = $true; Default = $effort; Help = "low, medium, high, xhigh or max: the $agent's effort on Anthropic; skip for the default ($($effort ?? 'the model''s own'))." }
     }
 
     $localSecrets = Get-LocalUserSecrets
