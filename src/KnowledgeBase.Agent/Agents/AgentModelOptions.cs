@@ -1,3 +1,5 @@
+using Anthropic.Models.Messages;
+
 namespace KnowledgeBase.Agent.Agents;
 
 public enum ModelProvider
@@ -31,6 +33,12 @@ public sealed class AgentModelOptions
     /// directly instead of spending minutes and context on hidden reasoning. Anthropic agents ignore it.
     /// </summary>
     public bool EnableThinking { get; init; } = true;
+
+    /// <summary>
+    /// How much the model spends on a response: <c>low</c>, <c>medium</c>, <c>high</c>, <c>xhigh</c> or <c>max</c>.
+    /// <c>null</c> (or an empty value) leaves the model's default. Only the Anthropic provider uses it.
+    /// </summary>
+    public Effort? Effort { get; init; }
 
     public required string Instructions { get; init; }
 }

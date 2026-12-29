@@ -135,6 +135,15 @@ jobs:
           # An unset variable arrives as an empty string, which the API cannot read as a boolean and fails to start, so
           # the EnableThinking parameters fall back to the AppHost's default. A provider is only the agent's default: the
           # settings page can switch it while the app runs.
+          # An unset Effort falls back to the AppHost's default: low for the FactFinder and Librarian, and for the others
+          # empty, which leaves the model's own.
+          Parameters__FactFinderEffort: ${{ vars.FACTFINDER_EFFORT || 'low' }}
+          Parameters__ThreadWeaverEffort: ${{ vars.THREADWEAVER_EFFORT }}
+          Parameters__ReviewerEffort: ${{ vars.REVIEWER_EFFORT }}
+          Parameters__EditorEffort: ${{ vars.EDITOR_EFFORT }}
+          Parameters__LibrarianEffort: ${{ vars.LIBRARIAN_EFFORT || 'low' }}
+          Parameters__PlebEffort: ${{ vars.PLEB_EFFORT }}
+          Parameters__ClerkEffort: ${{ vars.CLERK_EFFORT }}
           Parameters__FactFinderProvider: ${{ vars.FACTFINDER_PROVIDER }}
           Parameters__FactFinderEnableThinking: ${{ vars.FACTFINDER_ENABLE_THINKING || 'true' }}
           Parameters__ThreadWeaverProvider: ${{ vars.THREADWEAVER_PROVIDER }}
