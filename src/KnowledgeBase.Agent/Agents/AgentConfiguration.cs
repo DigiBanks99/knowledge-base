@@ -84,7 +84,7 @@ internal static class AgentConfiguration
                 ProviderSwitchingChatClient chatClient = new(
                     agentName,
                     sp.GetRequiredService<IOptionsMonitor<AgentModelOptions>>(),
-                    provider => CreateChatClient(configuration, agentName, provider));
+                    options => CreateChatClient(configuration, agentName, options));
                 return new ChatClientAgent(WithDetailedToolErrors(chatClient), instructions, agentName, tools: agentTools)
                     .AsBuilder()
                     .Use((_, context, next, cancellationToken) => RecordToolCall(runTracker, context, next, cancellationToken))
@@ -95,20 +95,19 @@ internal static class AgentConfiguration
         }
     }
 
-    private static IChatClient CreateChatClient(IConfiguration configuration, string agentName, ModelProvider provider)
+    private static IChatClient CreateChatClient(IConfiguration configuration, string agentName, AgentModelOptions options)
     {
-        string? problem = AgentProviders.Problem(configuration, provider);
+        string? problem = AgentProviders.Problem(configuration, options.Provider);
         if (problem is not null)
         {
-            throw new InvalidOperationException($"Agent {agentName} cannot run on {provider}: {problem}");
+            throw new InvalidOperationException($"Agent {agentName} cannot run on {options.Provider}: {problem}");
         }
 
-        AgentModelOptions options = configuration.GetSection(agentName).Get<AgentModelOptions>()!;
-        return provider switch
+        return options.Provider switch
         {
             ModelProvider.Anthropic => CreateAnthropicChatClient(configuration, options),
             ModelProvider.OpenAICompatible => CreateOpenAICompatibleChatClient(configuration, options),
-            _ => throw new InvalidOperationException($"Agent {agentName} has an unknown model provider '{provider}'.")
+            _ => throw new InvalidOperationException($"Agent {agentName} has an unknown model provider '{options.Provider}'.")
         };
     }
 

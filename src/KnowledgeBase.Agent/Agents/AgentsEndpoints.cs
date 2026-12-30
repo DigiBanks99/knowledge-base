@@ -11,7 +11,8 @@ internal static class AgentsEndpoints
             endpoints.MapGroup("agents")
                 .WithTags("agents")
                 .MapListAgentProviders()
-                .MapSetAgentProvider();
+                .MapSetAgentProvider()
+                .MapSetAgentEffort();
 
             return endpoints;
         }

@@ -1,3 +1,5 @@
+using Anthropic.Models.Messages;
+
 using KnowledgeBase.Agent.Agents;
 using KnowledgeBase.Agent.Agents.Models;
 using KnowledgeBase.Agent.Agents.Queries;
@@ -18,7 +20,36 @@ public sealed class ListAgentProvidersQueryHandlerTests : IDisposable
             agent => agent,
             agent => agent == KnownAgents.Pleb ? ModelProvider.OpenAICompatible : ModelProvider.Anthropic));
         _overrides.Overrides.Returns(new Dictionary<string, ModelProvider> { [KnownAgents.Pleb] = ModelProvider.Anthropic });
-        _handler = new ListAgentProvidersQueryHandler(_overrides, _configuration);
+        IAgentEffortOverrides efforts = Substitute.For<IAgentEffortOverrides>();
+        efforts.Defaults.Returns(new Dictionary<string, Effort>
+        {
+            [KnownAgents.FactFinder] = Effort.Low,
+            [KnownAgents.Librarian] = Effort.Low
+        });
+        efforts.Overrides.Returns(new Dictionary<string, Effort> { [KnownAgents.Librarian] = Effort.Max });
+        _handler = new ListAgentProvidersQueryHandler(_overrides, efforts, _configuration);
+    }
+
+    [Test]
+    public void TheSettingsPageShowsTheAgentsEfforts()
+    {
+        IReadOnlyList<AgentProviderSetting> settings = _handler.Handle(new ListAgentProvidersQuery());
+
+        ItShouldShowTheDefault();
+        ItShouldShowAChoiceOverItsDefault();
+        ItShouldLeaveTheOthersToTheModel();
+
+        void ItShouldShowTheDefault() => Efforts(KnownAgents.FactFinder).ShouldBe((Effort.Low, Effort.Low));
+
+        void ItShouldShowAChoiceOverItsDefault() => Efforts(KnownAgents.Librarian).ShouldBe((Effort.Max, Effort.Low));
+
+        void ItShouldLeaveTheOthersToTheModel() => Efforts(KnownAgents.Editor).ShouldBe((null, null));
+
+        (Effort?, Effort?) Efforts(string agent)
+        {
+            AgentProviderSetting setting = settings.Single(candidate => candidate.Agent == agent);
+            return (setting.Effort, setting.DefaultEffort);
+        }
     }
 
     public void Dispose() => _configuration.Dispose();

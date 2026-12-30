@@ -644,6 +644,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agents/effort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change an agent's effort
+         * @description Gives an agent an effort level from its next request, and keeps the choice across restarts. Choosing the deployment's default, or none, clears the choice. Only the Anthropic provider uses it.
+         */
+        put: operations["SetAgentEffort"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -661,6 +681,8 @@ export interface components {
             provider: components["schemas"]["ModelProvider"];
             defaultProvider: components["schemas"]["ModelProvider"];
             choices: components["schemas"]["ProviderChoice"][];
+            effort: null | components["schemas"]["Effort"];
+            defaultEffort: null | components["schemas"]["Effort"];
         };
         AgentRun: {
             id: string;
@@ -790,6 +812,8 @@ export interface components {
             brief: null | string;
             queries: null | string[];
         };
+        /** @enum {unknown} */
+        Effort: "Low" | "Medium" | "High" | "Xhigh" | "Max" | null;
         /**
          * @default Author
          * @enum {unknown}
@@ -991,6 +1015,10 @@ export interface components {
             /** Format: date-time */
             publishedAt: null | string;
         };
+        SetAgentEffortCommand: {
+            agent: string;
+            effort: null | components["schemas"]["Effort"];
+        };
         SetAgentProviderCommand: {
             agent: string;
             provider: components["schemas"]["ModelProvider"];
@@ -1128,6 +1156,7 @@ export type DenyListEntry = components['schemas']['DenyListEntry'];
 export type DenyListSource = components['schemas']['DenyListSource'];
 export type DenyListState = components['schemas']['DenyListState'];
 export type EditTopicCurationBody = components['schemas']['EditTopicCurationBody'];
+export type Effort = components['schemas']['Effort'];
 export type FactOrigin = components['schemas']['FactOrigin'];
 export type FetchedPage = components['schemas']['FetchedPage'];
 export type FindingState = components['schemas']['FindingState'];
@@ -1154,6 +1183,7 @@ export type ReviewFinding = components['schemas']['ReviewFinding'];
 export type ReviewReport = components['schemas']['ReviewReport'];
 export type ReviewRequestRecorded = components['schemas']['ReviewRequestRecorded'];
 export type SearchResult = components['schemas']['SearchResult'];
+export type SetAgentEffortCommand = components['schemas']['SetAgentEffortCommand'];
 export type SetAgentProviderCommand = components['schemas']['SetAgentProviderCommand'];
 export type SetDenyListEntryStateCommand = components['schemas']['SetDenyListEntryStateCommand'];
 export type SetTopicMutedBody = components['schemas']['SetTopicMutedBody'];
@@ -2483,6 +2513,51 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    SetAgentEffort: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetAgentEffortCommand"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgentProviderSetting"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

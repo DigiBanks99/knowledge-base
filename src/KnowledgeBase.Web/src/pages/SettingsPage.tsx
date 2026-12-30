@@ -1,32 +1,39 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Cloud, Cpu, Settings2 } from 'lucide-react'
-import { api, type AgentProviderSetting, type ModelProvider } from '../api'
+import { api, type AgentProviderSetting, type Effort, type ModelProvider } from '../api'
 import { AgentIcon, Badge, ErrorMessage, Loading, PageHeader, SectionTitle } from '../components'
 
 export function SettingsPage() {
   const queryClient = useQueryClient()
   const providers = useQuery({ queryKey: ['agent-providers'], queryFn: api.agentProviders })
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['agent-providers'] }),
+      queryClient.invalidateQueries({ queryKey: ['status'] }),
+    ])
   const setProvider = useMutation({
     mutationFn: ({ agent, provider }: { agent: string; provider: ModelProvider }) =>
       api.setAgentProvider(agent, provider),
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['agent-providers'] }),
-        queryClient.invalidateQueries({ queryKey: ['status'] }),
-      ]),
+    onSuccess: refresh,
+  })
+  const setEffort = useMutation({
+    mutationFn: ({ agent, effort }: { agent: string; effort: Effort }) => api.setAgentEffort(agent, effort),
+    onSuccess: refresh,
   })
 
   return (
     <section className="page narrow">
       <div>
         <PageHeader icon={Settings2} title="Settings" />
-        <SectionTitle icon={Cpu}>Agent providers</SectionTitle>
+        <SectionTitle icon={Cpu}>Agent models</SectionTitle>
         <p className="page-description">
-          Which model each agent runs on. A switch applies from the agent's next request and is kept across restarts;
-          choosing the default again follows the deployment's setting.
+          Which model each agent runs on, and how much effort Anthropic's model spends on an answer. A change applies
+          from the agent's next request and is kept across restarts; choosing the default again follows the deployment's
+          setting.
         </p>
 
         {setProvider.isError && <ErrorMessage error={setProvider.error} />}
+        {setEffort.isError && <ErrorMessage error={setEffort.error} />}
         {providers.isPending && <Loading what="the agents' providers" />}
         {providers.isError && <ErrorMessage error={providers.error} />}
         {providers.data && (
@@ -35,8 +42,12 @@ export function SettingsPage() {
               <AgentProviderItem
                 key={setting.agent}
                 setting={setting}
-                busy={setProvider.isPending && setProvider.variables?.agent === setting.agent}
+                busy={
+                  (setProvider.isPending && setProvider.variables?.agent === setting.agent) ||
+                  (setEffort.isPending && setEffort.variables?.agent === setting.agent)
+                }
                 onChoose={(provider) => setProvider.mutate({ agent: setting.agent, provider })}
+                onChooseEffort={(effort) => setEffort.mutate({ agent: setting.agent, effort })}
               />
             ))}
           </ul>
@@ -46,14 +57,24 @@ export function SettingsPage() {
   )
 }
 
+const effortLabels: Record<NonNullable<Effort>, string> = {
+  Low: 'Low',
+  Medium: 'Medium',
+  High: 'High',
+  Xhigh: 'Extra high',
+  Max: 'Max',
+}
+
 function AgentProviderItem({
   setting,
   busy,
   onChoose,
+  onChooseEffort,
 }: {
   setting: AgentProviderSetting
   busy: boolean
   onChoose: (provider: ModelProvider) => void
+  onChooseEffort: (effort: Effort) => void
 }) {
   const current = setting.choices.find((choice) => choice.provider === setting.provider)
 
@@ -83,6 +104,25 @@ function AgentProviderItem({
           </button>
         ))}
       </div>
+      {setting.provider === 'Anthropic' && (
+        <label className="provider-effort">
+          Effort
+          <select
+            aria-label={`${setting.agent}'s effort`}
+            value={setting.effort ?? ''}
+            disabled={busy}
+            onChange={(event) => onChooseEffort((event.target.value || null) as Effort)}
+          >
+            {/* Without a configured effort, the default is to send none and leave it to the model. */}
+            {setting.defaultEffort === null && <option value="">Model's own (default)</option>}
+            {Object.entries(effortLabels).map(([effort, label]) => (
+              <option key={effort} value={effort}>
+                {effort === setting.defaultEffort ? `${label} (default)` : label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </li>
   )
 }

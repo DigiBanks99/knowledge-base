@@ -1,3 +1,5 @@
+using Anthropic.Models.Messages;
+
 namespace KnowledgeBase.Agent.Agents;
 
 /// <summary>What each provider needs, and which model it runs, read from the live configuration.</summary>
@@ -14,6 +16,16 @@ internal static class AgentProviders
         Enum.TryParse(value, ignoreCase: true, out ModelProvider provider) && Enum.IsDefined(provider)
             ? provider
             : ModelProvider.Anthropic;
+
+    /// <summary>
+    /// The effort <paramref name="agent"/> runs with now, including a choice made on the settings page, or null when it
+    /// is left to the model.
+    /// </summary>
+    public static Effort? CurrentEffort(IConfiguration configuration, string agent) =>
+        Enum.TryParse(configuration[$"{agent}:{nameof(AgentModelOptions.Effort)}"], ignoreCase: true, out Effort effort)
+            && Enum.IsDefined(effort)
+                ? effort
+                : null;
 
     public static string Model(IConfiguration configuration, ModelProvider provider) => provider switch
     {

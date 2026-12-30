@@ -10,6 +10,7 @@ public record SetAgentProviderCommand(string Agent, ModelProvider Provider);
 internal sealed class SetAgentProviderCommandHandler(
     ILogger<SetAgentProviderCommandHandler> logger,
     IAgentProviderOverrides overrides,
+    IAgentEffortOverrides efforts,
     IConfiguration configuration)
 {
     public Result<AgentProviderSetting, SetAgentProviderFailure> Handle(SetAgentProviderCommand request) => Result
@@ -27,7 +28,7 @@ internal sealed class SetAgentProviderCommandHandler(
             agent,
             request.Provider == overrides.Defaults.GetValueOrDefault(agent, ModelProvider.Anthropic) ? null : request.Provider))
         .Tap(agent => logger.AgentProviderSet(agent, request.Provider))
-        .Map(agent => ListAgentProvidersQueryHandler.Describe(overrides, configuration, agent));
+        .Map(agent => ListAgentProvidersQueryHandler.Describe(overrides, efforts, configuration, agent));
 }
 
 /// <summary>Why a provider could not be chosen for an agent.</summary>

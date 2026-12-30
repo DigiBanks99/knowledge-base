@@ -6,6 +6,9 @@ using KnowledgeBase.Agent.Agents.Commands;
 using KnowledgeBase.Agent.Agents.Models;
 
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Options;
+
+using Effort = Anthropic.Models.Messages.Effort;
 
 namespace KnowledgeBase.Agent.IntegrationTests.Api;
 
@@ -101,6 +104,57 @@ public sealed class AgentsApiTests : IDisposable
         HttpResponseMessage response = await _api.Client().PutAsJsonAsync(
             "/api/agents/providers",
             new SetAgentProviderCommand("Scribe", ModelProvider.OpenAICompatible),
+            TestApi.Json);
+
+        ItShouldBeNotFound();
+
+        void ItShouldBeNotFound() => response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task TheAuthorChangesAnAgentsEffort()
+    {
+        HttpResponseMessage response = await _api.Client().PutAsJsonAsync(
+            "/api/agents/effort",
+            new SetAgentEffortCommand(KnownAgents.Librarian, Effort.High),
+            TestApi.Json);
+        AgentProviderSetting setting = await TestApi.ReadAsync<AgentProviderSetting>(response);
+
+        ItShouldReturnTheAgentWithItsNewEffort();
+        ItShouldChangeTheAgentAtOnce();
+        ItShouldKeepTheChoiceForARestart();
+
+        void ItShouldReturnTheAgentWithItsNewEffort() => setting.Effort.ShouldBe(Effort.High);
+
+        void ItShouldChangeTheAgentAtOnce() => _api.Get<IOptionsMonitor<AgentModelOptions>>()
+            .Get(KnownAgents.Librarian).Effort.ShouldBe(Effort.High);
+
+        void ItShouldKeepTheChoiceForARestart() => File.Exists(_api.Settings.AgentEffortsPath).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task TheAppRestartsAfterAnAgentsEffortWasChanged()
+    {
+        string path = _api.SettingsBeforeStart.AgentEffortsPath;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(path, """{ "Librarian": "Max" }""");
+
+        IReadOnlyList<AgentProviderSetting> settings = await _api.Client()
+            .GetFromJsonAsync<IReadOnlyList<AgentProviderSetting>>("/api/agents/providers", TestApi.Json) ?? [];
+
+        ItShouldStartTheAgentWithTheChosenEffort();
+
+        void ItShouldStartTheAgentWithTheChosenEffort() => settings
+            .Single(setting => setting.Agent == KnownAgents.Librarian)
+            .Effort.ShouldBe(Effort.Max);
+    }
+
+    [Test]
+    public async Task TheAuthorChoosesAnEffortForAnUnknownAgent()
+    {
+        HttpResponseMessage response = await _api.Client().PutAsJsonAsync(
+            "/api/agents/effort",
+            new SetAgentEffortCommand("Scribe", Effort.Low),
             TestApi.Json);
 
         ItShouldBeNotFound();

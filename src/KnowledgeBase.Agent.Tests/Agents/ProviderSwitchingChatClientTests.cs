@@ -3,6 +3,8 @@ using KnowledgeBase.Agent.Agents;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 
+using Effort = Anthropic.Models.Messages.Effort;
+
 namespace KnowledgeBase.Agent.Tests.Agents;
 
 public sealed class ProviderSwitchingChatClientTests : IDisposable
@@ -14,6 +16,7 @@ public sealed class ProviderSwitchingChatClientTests : IDisposable
         [ModelProvider.OpenAICompatible] = Substitute.For<IChatClient>()
     };
     private readonly List<ModelProvider> _created = [];
+    private readonly List<Effort?> _efforts = [];
     private readonly ProviderSwitchingChatClient _client;
 
     public ProviderSwitchingChatClientTests()
@@ -25,10 +28,11 @@ public sealed class ProviderSwitchingChatClientTests : IDisposable
         }
 
         OnProvider(ModelProvider.Anthropic);
-        _client = new ProviderSwitchingChatClient(KnownAgents.Librarian, _options, provider =>
+        _client = new ProviderSwitchingChatClient(KnownAgents.Librarian, _options, options =>
         {
-            _created.Add(provider);
-            return _providers[provider];
+            _created.Add(options.Provider);
+            _efforts.Add(options.Effort);
+            return _providers[options.Provider];
         });
     }
 
@@ -76,6 +80,38 @@ public sealed class ProviderSwitchingChatClientTests : IDisposable
         void ItShouldDisposeTheClientItCreated() => _providers[ModelProvider.Anthropic].Received().Dispose();
     }
 
-    private void OnProvider(ModelProvider provider) =>
-        _options.Get(KnownAgents.Librarian).Returns(new AgentModelOptions { Provider = provider, Instructions = "You are the Librarian." });
+    [Test]
+    public async Task TheAgentsEffortIsChangedBetweenRequests()
+    {
+        await _client.GetResponseAsync("Who is Jane?");
+        OnProvider(ModelProvider.Anthropic, Effort.High);
+        await _client.GetResponseAsync("Who is Jane?");
+        OnProvider(ModelProvider.Anthropic);
+        await _client.GetResponseAsync("Who is Jane?");
+
+        ItShouldCreateOneClientForEachEffort();
+
+        void ItShouldCreateOneClientForEachEffort() => _efforts.ShouldBe([null, Effort.High]);
+    }
+
+    [Test]
+    public async Task TheEffortOfAnAgentOnTheLocalModelIsChanged()
+    {
+        OnProvider(ModelProvider.OpenAICompatible);
+        await _client.GetResponseAsync("Who is Jane?");
+        OnProvider(ModelProvider.OpenAICompatible, Effort.High);
+        await _client.GetResponseAsync("Who is Jane?");
+
+        ItShouldKeepTheClient();
+
+        void ItShouldKeepTheClient() => _created.ShouldBe([ModelProvider.OpenAICompatible]);
+    }
+
+    private void OnProvider(ModelProvider provider, Effort? effort = null) =>
+        _options.Get(KnownAgents.Librarian).Returns(new AgentModelOptions
+        {
+            Provider = provider,
+            Effort = effort,
+            Instructions = "You are the Librarian."
+        });
 }
