@@ -30,16 +30,15 @@ IResourceBuilder<ParameterResource> entraTenantId = builder
     .AddParameter("EntraTenantId");
 IResourceBuilder<ParameterResource> entraClientId = builder
     .AddParameter("EntraClientId");
-IResourceBuilder<ParameterResource> entraApplicationIdUri = builder
-    .AddParameter("EntraApplicationIdUri");
+IResourceBuilder<ParameterResource>? entraApplicationIdUri = OptionalParameter("EntraApplicationIdUri");
 IResourceBuilder<ParameterResource> entraClientSecret = builder
     .AddParameter("EntraClientSecret", secret: true);
 
 // An OpenAI-compatible server (such as llama.cpp's llama-server) for agents whose provider is OpenAICompatible.
 IResourceBuilder<ParameterResource> openAICompatibleEndpoint = builder
     .AddParameter("OpenAICompatibleEndpoint");
-IResourceBuilder<ParameterResource> openAICompatibleApiKey = builder
-    .AddParameter("OpenAICompatibleApiKey", secret: true);
+IResourceBuilder<ParameterResource>? openAICompatibleApiKey =
+    OptionalParameter("OpenAICompatibleApiKey", secret: true);
 IResourceBuilder<ParameterResource> openAICompatibleModel = builder
     .AddParameter("OpenAICompatibleModel");
 
@@ -56,17 +55,13 @@ IResourceBuilder<ParameterResource> keeperCallsPerCycle = builder
 
 // An optional private repository the wiki's history is pushed to over SSH, and the folder on the host holding its
 // deploy key and pinned host keys. Neither is secret: the key itself never leaves that folder.
-IResourceBuilder<ParameterResource> wikiBackupRemote = builder
-    .AddParameter("WikiBackupRemote");
-IResourceBuilder<ParameterResource> wikiBackupKeyDirectory = builder
-    .AddParameter("WikiBackupKeyDirectory");
+IResourceBuilder<ParameterResource>? wikiBackupRemote = OptionalParameter("WikiBackupRemote");
+IResourceBuilder<ParameterResource>? wikiBackupKeyDirectory = OptionalParameter("WikiBackupKeyDirectory");
 
 // Optional keys for SearXNG's API engines (Brave Search and Marginalia). They go to the searxng container only; an
 // empty key leaves its engine unloaded and research carries on with the others.
-IResourceBuilder<ParameterResource> braveApiKey = builder
-    .AddParameter("BraveApiKey", secret: true);
-IResourceBuilder<ParameterResource> marginaliaApiKey = builder
-    .AddParameter("MarginaliaApiKey", secret: true);
+IResourceBuilder<ParameterResource>? braveApiKey = OptionalParameter("BraveApiKey", secret: true);
+IResourceBuilder<ParameterResource>? marginaliaApiKey = OptionalParameter("MarginaliaApiKey", secret: true);
 
 // Deployed with Docker Compose to a single machine, where a Cloudflare tunnel forwards to the API on loopback. Nothing
 // is published beyond loopback; the dashboard is reached over an SSH tunnel.
@@ -94,13 +89,13 @@ IResourceBuilder<ContainerResource> searxng = builder
     .AddDockerfile("searxng", "searxng")
     .WithHttpEndpoint(targetPort: 8080)
     .WithEnvironment(context => context.EnvironmentVariables["SEARXNG_SECRET"] = searxngSecret)
-    .WithEnvironment("BRAVE_API_KEY", braveApiKey)
-    .WithEnvironment("MARGINALIA_API_KEY", marginaliaApiKey)
     .PublishAsDockerComposeService((_, service) =>
     {
         service.Ports = [$"127.0.0.1:{SearxngPort}:8080"];
         service.Restart = "unless-stopped";
     });
+WithOptionalEnvironment(searxng, "BRAVE_API_KEY", braveApiKey);
+WithOptionalEnvironment(searxng, "MARGINALIA_API_KEY", marginaliaApiKey);
 
 // Project resources v2 (built and launched like any other executable) are still experimental.
 #pragma warning disable ASPIREDOTNETPROJECT001
@@ -114,25 +109,26 @@ IResourceBuilder<DotnetProjectResource> api = builder
     .WithEnvironment("Authentication__TenantId", entraTenantId)
     .WithEnvironment("Authentication__ClientId", entraClientId)
     .WithEnvironment("Authentication__ClientSecret", entraClientSecret)
-    .WithEnvironment("Authentication__ApplicationIdUri", entraApplicationIdUri)
     .WithEnvironment("OpenAICompatible__Endpoint", openAICompatibleEndpoint)
-    .WithEnvironment("OpenAICompatible__ApiKey", openAICompatibleApiKey)
     .WithEnvironment("OpenAICompatible__Model", openAICompatibleModel)
     .WithEnvironment("Research__KeeperModel", keeperModel)
     .WithEnvironment("Research__KeepThreshold", keepThreshold)
     .WithEnvironment("Research__InjectionThreshold", injectionThreshold)
     .WithEnvironment("Research__KeeperCallsPerCycle", keeperCallsPerCycle)
     .WithEnvironment("Anthropic__ApiKey", apiKey)
-    .WithEnvironment("Anthropic__Model", anthropicModel)
-    .WithEnvironment("Wiki__Backup__Remote", wikiBackupRemote)
-    .WithEnvironment("Wiki__Backup__KeyDirectory", wikiBackupKeyDirectory);
+    .WithEnvironment("Anthropic__Model", anthropicModel);
+
+WithOptionalEnvironment(api, "Authentication__ApplicationIdUri", entraApplicationIdUri);
+WithOptionalEnvironment(api, "OpenAICompatible__ApiKey", openAICompatibleApiKey);
+WithOptionalEnvironment(api, "Wiki__Backup__Remote", wikiBackupRemote);
+WithOptionalEnvironment(api, "Wiki__Backup__KeyDirectory", wikiBackupKeyDirectory);
 
 foreach (string agent in agents)
 {
     api
         .WithEnvironment($"{agent}__Provider", builder.AddParameter($"{agent}Provider"))
-        .WithEnvironment($"{agent}__EnableThinking", builder.AddParameter($"{agent}EnableThinking"))
-        .WithEnvironment($"{agent}__Effort", builder.AddParameter($"{agent}Effort"));
+        .WithEnvironment($"{agent}__EnableThinking", builder.AddParameter($"{agent}EnableThinking"));
+    WithOptionalEnvironment(api, $"{agent}__Effort", OptionalParameter($"{agent}Effort"));
 }
 
 // The instructions and wiki rules are markdown files in the private configuration submodule. A deployment builds them
@@ -175,9 +171,8 @@ api.PublishAsDockerComposeService((resource, service) =>
 
     // The deploy key folder is mounted read-only, so nothing in the container can change the key or the pinned host
     // keys. Compose refuses a bind mount whose folder does not exist, and backup is optional, so the mount is only
-    // added when a folder is configured (aspire deploy reads the parameters from its own configuration).
-    service.Environment.Remove("Wiki__Backup__KeyDirectory");
-    if (!string.IsNullOrWhiteSpace(builder.Configuration[$"Parameters:{wikiBackupKeyDirectory.Resource.Name}"]))
+    // added when a folder is configured.
+    if (wikiBackupKeyDirectory is not null)
     {
         service.Volumes.Add(new Volume
         {
@@ -217,3 +212,18 @@ searxng.WithContainerBuildOptions(context => context.TargetPlatform = hostPlatfo
 #pragma warning restore ASPIREPIPELINES003
 
 builder.Build().Run();
+
+// Aspire treats a parameter with an empty value as missing and fails the deployment, so an optional setting only becomes
+// a parameter when it has a value. Without one the app is not told about it and uses its own default.
+IResourceBuilder<ParameterResource>? OptionalParameter(string name, bool secret = false) =>
+    string.IsNullOrWhiteSpace(builder.Configuration[$"Parameters:{name}"]) ? null : builder.AddParameter(name, secret);
+
+void WithOptionalEnvironment<T>(
+    IResourceBuilder<T> resource, string variable, IResourceBuilder<ParameterResource>? parameter)
+    where T : IResourceWithEnvironment
+{
+    if (parameter is not null)
+    {
+        resource.WithEnvironment(variable, parameter);
+    }
+}
