@@ -2505,6 +2505,19 @@ kbd {
   font-size: 0.75rem;
 }
 
+/* A row of its own under the provider switch. */
+.provider-effort {
+  flex-basis: 100%;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.provider-effort select {
+  width: auto;
+}
+
 .segmented {
   display: inline-flex;
   padding: 0.2rem;

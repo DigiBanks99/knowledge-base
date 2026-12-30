@@ -1458,6 +1458,47 @@
           }
         }
       }
+    },
+    "/api/agents/effort": {
+      "put": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Change an agent's effort",
+        "description": "Gives an agent an effort level from its next request, and keeps the choice across restarts. Choosing the deployment's default, or none, clears the choice. Only the Anthropic provider uses it.",
+        "operationId": "SetAgentEffort",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAgentEffortCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProviderSetting"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "500": {
+            "description": "Internal Server Error"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1489,7 +1530,9 @@
           "agent",
           "provider",
           "defaultProvider",
-          "choices"
+          "choices",
+          "effort",
+          "defaultEffort"
         ],
         "type": "object",
         "properties": {
@@ -1507,6 +1550,26 @@
             "items": {
               "$ref": "#/components/schemas/ProviderChoice"
             }
+          },
+          "effort": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Effort"
+              }
+            ]
+          },
+          "defaultEffort": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Effort"
+              }
+            ]
           }
         }
       },
@@ -2015,6 +2078,16 @@
             }
           }
         }
+      },
+      "Effort": {
+        "enum": [
+          "Low",
+          "Medium",
+          "High",
+          "Xhigh",
+          "Max",
+          null
+        ]
       },
       "FactOrigin": {
         "enum": [
@@ -2745,6 +2818,28 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "SetAgentEffortCommand": {
+        "required": [
+          "agent",
+          "effort"
+        ],
+        "type": "object",
+        "properties": {
+          "agent": {
+            "type": "string"
+          },
+          "effort": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/Effort"
+              }
+            ]
           }
         }
       },

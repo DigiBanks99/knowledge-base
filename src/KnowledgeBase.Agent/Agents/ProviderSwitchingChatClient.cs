@@ -3,24 +3,36 @@ using System.Collections.Concurrent;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Options;
 
+// Only the one type: the namespace has a Type of its own, which would clash with System.Type.
+using Effort = Anthropic.Models.Messages.Effort;
+
 namespace KnowledgeBase.Agent.Agents;
 
 /// <summary>
-/// An agent's chat client that sends each request to the provider the agent is on at that moment, so a provider chosen
-/// on the settings page applies from the agent's next request without a restart. Each provider's client is created the
-/// first time the agent uses it.
+/// An agent's chat client that sends each request to the provider, and with the effort, the agent is on at that moment,
+/// so a choice made on the settings page applies from the agent's next request without a restart. A client is created
+/// the first time the agent uses that combination.
 /// </summary>
 internal sealed class ProviderSwitchingChatClient(
     string agentName,
     IOptionsMonitor<AgentModelOptions> agentOptions,
-    Func<ModelProvider, IChatClient> createClient)
+    Func<AgentModelOptions, IChatClient> createClient)
     : IChatClient
 {
-    private readonly ConcurrentDictionary<ModelProvider, Lazy<IChatClient>> _clients = new();
+    private readonly ConcurrentDictionary<(ModelProvider Provider, Effort? Effort), Lazy<IChatClient>> _clients = new();
 
-    private IChatClient Current => _clients
-        .GetOrAdd(agentOptions.Get(agentName).Provider, provider => new Lazy<IChatClient>(() => createClient(provider)))
-        .Value;
+    private IChatClient Current
+    {
+        get
+        {
+            AgentModelOptions options = agentOptions.Get(agentName);
+            // Only Anthropic's client is built with the effort, so changing it leaves a local model's client alone.
+            Effort? effort = options.Provider == ModelProvider.Anthropic ? options.Effort : null;
+            return _clients
+                .GetOrAdd((options.Provider, effort), _ => new Lazy<IChatClient>(() => createClient(options)))
+                .Value;
+        }
+    }
 
     public Task<ChatResponse> GetResponseAsync(
         IEnumerable<ChatMessage> messages,

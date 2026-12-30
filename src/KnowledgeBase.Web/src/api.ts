@@ -11,6 +11,7 @@ import type {
   ConversationMessage,
   ConversationStreamEvent,
   DenyListState,
+  Effort,
   FindingState,
   LogLevel,
   ModelProvider,
@@ -28,6 +29,7 @@ export type {
   ConversationMessage,
   DenyListEntry,
   DenyListState,
+  Effort,
   FetchedPage,
   JudgedResult,
   LogEntry,
@@ -176,6 +178,7 @@ export const api = {
   agentProviders: () => get('/api/agents/providers'),
   setAgentProvider: (agent: string, provider: ModelProvider) =>
     put('/api/agents/providers', { body: { agent, provider } }),
+  setAgentEffort: (agent: string, effort: Effort) => put('/api/agents/effort', { body: { agent, effort } }),
 
   denyList: () => get('/api/research/deny-list'),
   setDenyListState: (name: string, state: DenyListState) =>

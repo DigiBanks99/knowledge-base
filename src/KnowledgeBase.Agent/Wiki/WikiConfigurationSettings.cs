@@ -39,4 +39,6 @@ public class WikiConfigurationSettings
     public string BlockedDomainsPath => Path.Combine(ResearchDirectory, "domains.json");
     public string SettingsDirectory => Path.Combine(RootDirectory, "settings");
     public string AgentProvidersPath => Path.Combine(SettingsDirectory, "agent-providers.json");
+
+    public string AgentEffortsPath => Path.Combine(SettingsDirectory, "agent-efforts.json");
 }

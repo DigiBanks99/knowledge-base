@@ -1,3 +1,5 @@
+using Anthropic.Models.Messages;
+
 using KnowledgeBase.Agent.Agents.Commands;
 using KnowledgeBase.Agent.Agents.Queries;
 using KnowledgeBase.Agent.Wiki;
@@ -9,27 +11,39 @@ internal static class AgentsDependencyInjection
     extension(IHostApplicationBuilder builder)
     {
         /// <summary>
-        /// Layers the providers chosen on the settings page over the configuration. Call it before the agents are
-        /// configured, so each starts on its chosen provider.
+        /// Layers the providers and effort levels chosen on the settings page over the configuration. Call it before
+        /// the agents are configured, so each starts on what was chosen for it.
         /// </summary>
-        public IHostApplicationBuilder AddAgentProviders()
+        public IHostApplicationBuilder AddAgentOverrides()
         {
             string rootDirectory = builder.Configuration[$"{WikiConfigurationSettings.SectionName}:{nameof(WikiConfigurationSettings.RootDirectory)}"]
                 ?? throw new InvalidOperationException(
                     $"'{WikiConfigurationSettings.SectionName}:{nameof(WikiConfigurationSettings.RootDirectory)}' is not set.");
-            string path = new WikiConfigurationSettings { RootDirectory = rootDirectory }.AgentProvidersPath;
+            WikiConfigurationSettings wiki = new() { RootDirectory = rootDirectory };
 
             // Read before the overrides are layered on, so these are the deployment's own.
-            Dictionary<string, ModelProvider> defaults = KnownAgents.All.ToDictionary(
+            Dictionary<string, ModelProvider> providers = KnownAgents.All.ToDictionary(
                 agent => agent,
                 agent => AgentProviders.Current(builder.Configuration, agent));
+            Dictionary<string, Effort> efforts = [];
+            foreach (string agent in KnownAgents.All)
+            {
+                if (AgentProviders.CurrentEffort(builder.Configuration, agent) is { } effort)
+                {
+                    efforts[agent] = effort;
+                }
+            }
 
-            AgentProviderOverrides overrides = new(path, defaults);
-            builder.Configuration.Add(overrides);
+            AgentProviderOverrides providerOverrides = new(wiki.AgentProvidersPath, providers);
+            AgentEffortOverrides effortOverrides = new(wiki.AgentEffortsPath, efforts);
+            builder.Configuration.Add(providerOverrides);
+            builder.Configuration.Add(effortOverrides);
             builder.Services
-                .AddSingleton<IAgentProviderOverrides>(overrides)
+                .AddSingleton<IAgentProviderOverrides>(providerOverrides)
+                .AddSingleton<IAgentEffortOverrides>(effortOverrides)
                 .AddSingleton<ListAgentProvidersQueryHandler>()
-                .AddSingleton<SetAgentProviderCommandHandler>();
+                .AddSingleton<SetAgentProviderCommandHandler>()
+                .AddSingleton<SetAgentEffortCommandHandler>();
 
             return builder;
         }

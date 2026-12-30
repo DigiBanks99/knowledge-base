@@ -77,7 +77,7 @@ dotnet user-secrets set "Parameters:AnthropicApiKey" "sk-ant-..."
 | `EntraClientSecret`       |   ✓    | A client secret of the app registration.                                               |
 | `{Agent}Provider`         |        | `Anthropic` (default) or `OpenAICompatible`: the agent's default, which the Settings page can switch while the app runs. See [Local models](#local-models-llamacpp). |
 | `AnthropicModel`          |        | The Claude model every agent on `Anthropic` runs (default `claude-haiku-5-5`).         |
-| `{Agent}Effort`           |        | `low`, `medium`, `high`, `xhigh` or `max` for an agent on `Anthropic` (default `low` for FactFinder and Librarian, otherwise empty: the model's own). `AnthropicModel` must support effort wherever one is set. |
+| `{Agent}Effort`           |        | `low`, `medium`, `high`, `xhigh` or `max` for an agent on `Anthropic` (default `low` for FactFinder and Librarian, otherwise empty: the model's own). The Settings page can change it while the app runs. `AnthropicModel` must support effort wherever one is set. |
 | `OpenAICompatibleModel`   |        | The model every agent on `OpenAICompatible` runs (default `Qwen3.5-4B-MTP-GGUF:UD-Q4_K_XL`). |
 | `{Agent}EnableThinking`   |        | `true` (default) or `false` to stop a local model reasoning before it answers. Ignored by `Anthropic`. |
 | `OpenAICompatibleEndpoint`|        | Base address of the OpenAI-compatible server (default `http://localhost:8080/v1`).     |

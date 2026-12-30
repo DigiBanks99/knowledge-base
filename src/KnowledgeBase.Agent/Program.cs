@@ -21,7 +21,7 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 builder
     .AddOpenApiDocumentGenerationSettings()
     .AddConfigFiles()
-    .AddAgentProviders()
+    .AddAgentOverrides()
     .ConfigureAgent(KnownAgents.FactFinder)
         .WithTools(toolsBuilder => toolsBuilder.WithFactTools())
     .ConfigureAgent(KnownAgents.ThreadWeaver, includeWikiRules: true)

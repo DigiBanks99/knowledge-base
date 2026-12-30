@@ -25,7 +25,10 @@ public sealed class SetAgentProviderCommandHandlerTests : IDisposable
         });
         _overrides.Defaults.Returns(KnownAgents.All.ToDictionary(agent => agent, _ => ModelProvider.Anthropic));
         _overrides.Overrides.Returns(new Dictionary<string, ModelProvider>());
-        _handler = new SetAgentProviderCommandHandler(NullLogger<SetAgentProviderCommandHandler>.Instance, _overrides, _configuration);
+        IAgentEffortOverrides efforts = Substitute.For<IAgentEffortOverrides>();
+        efforts.Defaults.Returns(new Dictionary<string, Anthropic.Models.Messages.Effort>());
+        efforts.Overrides.Returns(new Dictionary<string, Anthropic.Models.Messages.Effort>());
+        _handler = new SetAgentProviderCommandHandler(NullLogger<SetAgentProviderCommandHandler>.Instance, _overrides, efforts, _configuration);
     }
 
     public void Dispose() => _configuration.Dispose();
